@@ -1,0 +1,180 @@
+--- a/src/game/data.ts
++++ b/src/game/data.ts
+@@ -164,4 +164,6 @@ export const LETTERS = [
+ // ---------- the audition room ----------
+-/** The first thing they say: their name in one sentence, their age in the next. */
+-export const HELLO: [string, string][] = [["Hello! My name is {n}.", "I'm {a} years old."], ["Hi, I'm {n}!", "I'm {a}. Thank you for seeing me today!"], ["Good morning! I'm {n}.", "I'm {a} years old, and a little nervous."], ["Nice to meet you! I'm {n}.", "I'm {a}, and I practised all week."]];
++/** The first things they say: hello, their name, their age. */
++export const HELLO = ["Hello!", "Nice to meet you!", "Good morning!", "Hi!"];
++export const NAMED = ["My name is {n}.", "I'm {n}."];
++export const AGED = ["I'm {a} years old.", "I'm {a}. Thank you for seeing me today!", "I'm {a} years old, and a little nervous.", "I'm {a}, and I practised all week.", "I'm {a}, and I've been looking forward to this."];
+ export const HOMES: Record<string, string[]> = {
+--- a/src/game/desk.ts
++++ b/src/game/desk.ts
+@@ -5,7 +5,34 @@ import { TRACKS } from "./tracks.ts";
+ 
+-export type Producer = { n: string; g: number[]; d: string; hi: string[] };
++export type Producer = { n: string; g: number[]; d: string };
+ export const PRODUCERS: Producer[] = [
+-  { n: "Dami", g: [0, 5], d: "bright pop and ballads", hi: ["I wrote this one on the bus this morning.", "I hummed this all week, so I had to write it down.", "Close your eyes for this one."] },
+-  { n: "Taeho", g: [1, 4], d: "trap and hip hop", hi: ["Turn it up. This one needs to be loud.", "I built this around one drum sound.", "Picture the whole crowd jumping."] },
+-  { n: "Miru", g: [2, 3], d: "retro synths and house", hi: ["I found an old keyboard and could not stop playing.", "This one is for dancing, nothing else.", "Imagine city lights through a car window."] },
++  { n: "Dami", g: [0, 5], d: "bright pop and ballads" },
++  { n: "Taeho", g: [1, 4], d: "trap and hip hop" },
++  { n: "Miru", g: [2, 3], d: "retro synths and house" },
++];
++/** What they say as they press play, one for each song. */
++export const PLAYS = [
++  "I wrote this one on the bus this morning.",
++  "This one starts loud and stays loud.",
++  "I wanted it to feel like the first day of summer.",
++  "It is about starting something new. Good for a first song.",
++  "I built this around one drum sound.",
++  "Turn it up. The bass does most of the work here.",
++  "Picture the whole crowd jumping.",
++  "This one needs a big stage.",
++  "Imagine city lights through a car window.",
++  "I finished it one minute before midnight, so that is the name.",
++  "I found an old keyboard and could not stop playing.",
++  "It should sound like a radio left on in the kitchen.",
++  "This one is for dancing, nothing else.",
++  "Try to sit still while it plays. I could not.",
++  "The beat came first and the words came last.",
++  "I wanted a chorus you can shout.",
++  "It is fast, but the message is to take your time.",
++  "Put your shoes on before you listen to this one.",
++  "It is a joke about homework, but the beat is serious.",
++  "I want everyone in the group to have a line in this one.",
++  "Close your eyes for this one.",
++  "I hummed this all week, so I had to write it down.",
++  "It is quiet at the start. Wait for the last chorus.",
++  "It is a letter to the person you will be next year.",
+ ];
+--- a/src/game/score.ts
++++ b/src/game/score.ts
+@@ -1,3 +1,3 @@
+ import { type Fit, SKIRTS } from "../art/look.ts";
+-import { FORMS, MOVES } from "../art/pose.ts";
++import { MOVES } from "../art/pose.ts";
+ import { clamp, type Era, type Group, type Idol, int, mean, pick, rnd, type Song, songName, type State } from "./core.ts";
+@@ -158,3 +158,3 @@ export function danceScore(moves: number[], form: number, concept: number, song:
+   if (goodForm.includes(form)) v += 14;
+-  else tips.push(`${FORMS[form]} looks thin or crowded with ${m.length} people.`);
++  else tips.push(`With ${m.length} people, another formation would fill the stage better.`);
+   return { v: clamp(Math.round(v)), why: tips[0] ?? "Clean, fresh and easy to copy.", tips };
+--- a/src/game/show.ts
++++ b/src/game/show.ts
+@@ -18,3 +18,3 @@ export const teamRange = (n: number): [number, number] => [Math.max(2, Math.ceil
+ const blank = (ids: number[], song: number): Team => ({ ids, song, learn: [10, 10, 10, 10], mood: 50, log: "", sparks: [] });
+-export function mixTeams(s: State, n: number) {
++export function mixTeams(s: State, n: number, round = false) {
+   const show = s.show!;
+@@ -23,6 +23,6 @@ export function mixTeams(s: State, n: number) {
+   n = Math.max(least, Math.min(most, n));
+-  // Teams keep the song you gave them, and new teams get one nobody has yet
++  // Teams keep the song you gave them, and new teams get one nobody has yet. A new round has new songs for everyone, as far as they go
+   const kept = show.teams.slice(0, n).map((t) => t.song);
+   const songs = shuffle(s, COVER_SONGS.map((_, i) => i)).sort((x, y) => Number(kept.includes(x)) - Number(kept.includes(y)));
+-  show.teams = Array.from({ length: n }, (_, k) => blank(ids.filter((_, i) => i % n === k), kept[k] ?? songs[(k - kept.length) % songs.length]!));
++  show.teams = Array.from({ length: n }, (_, k) => blank(ids.filter((_, i) => i % n === k), round ? songs[k % songs.length]! : kept[k] ?? songs[(k - kept.length) % songs.length]!));
+ }
+@@ -154,3 +154,3 @@ export function endRound(s: State) {
+     for (const i of crew(s, mine)) i.en = clamp(i.en + 30);
+-    mixTeams(s, show.teams.length);
++    mixTeams(s, show.teams.length, true);
+   }
+--- a/src/game/speech.ts
++++ b/src/game/speech.ts
+@@ -5,3 +5,3 @@ import { aside, QUESTIONS as CHAT } from "./chat.ts";
+ import type { Idol } from "./core.ts";
+-import { HELLO, NAMES } from "./data.ts";
++import { AGED, HELLO, NAMED, NAMES } from "./data.ts";
+ import { intro } from "./past.ts";
+@@ -18,7 +18,5 @@ export const voiceOf = (i: Who) => i.v ?? (i.man ? 7 : 0) + (i.from === "Japan"
+ export const pitchOf = (i: Who & { age: number }) => i.v ? 1 : 1 + ((num(`${i.real ?? i.n}.`) % 9) - 4) * 0.011 + (i.age < 15 ? 0.03 : i.age > 16 ? -0.03 : 0);
+-/** Who they are, in two sentences. */
+-export const hello = (i: Who & { age: number }) => {
+-  const [a, b] = HELLO[num(i.real ?? i.n) % HELLO.length]!;
+-  return [a.replace("{n}", i.n), b.replace("{a}", String(i.age))];
+-};
++const called = (i: Who) => NAMED[num(i.real ?? i.n) % NAMED.length]!.replace("{n}", i.n);
++/** Who they are. People who come in one after another say it differently. */
++export const hello = (i: Who & { id: number; age: number }) => [HELLO[i.id % HELLO.length]!, called(i), AGED[(i.id * 2) % AGED.length]!.replace("{a}", String(i.age))];
+ export const YES = "Yes! I made it up at home.";
+@@ -51,3 +49,4 @@ function book(v: number) {
+   }
+-  for (const [, b] of HELLO) for (let a = 13; a < 20; a++) add("age", b.replace("{a}", String(a)));
++  for (const t of HELLO) add("age", t);
++  for (const b of AGED) for (let a = 13; a < 20; a++) add("age", b.replace("{a}", String(a)));
+   for (const t of [YES, ...TUNES.map((q) => THIS(q.t))]) add("age", t);
+@@ -58,3 +57,3 @@ function book(v: number) {
+ export function spoken() {
+-  const names = NAMES.map((p) => { const w = { n: p.n, man: !!p.man, from: p.from }; return { v: voiceOf(w), t: hello({ ...w, age: 13 })[0]!, n: p.n, h: p.h, from: p.from }; });
++  const names = NAMES.map((p) => { const w = { n: p.n, man: !!p.man, from: p.from }; return { v: voiceOf(w), t: called(w), n: p.n, h: p.h, from: p.from }; });
+   return { books: Array.from({ length: 17 }, (_, v) => book(v)), names };
+--- a/src/index.css
++++ b/src/index.css
+@@ -8,2 +8,4 @@
+ @custom-variant rail (@media ((max-height: 480px) and (min-width: 640px)) or (min-width: 900px));
++/* An iPad held upright. */
++@custom-variant pad (@media (min-width: 700px) and (max-width: 899px) and (min-height: 700px));
+ /* Tall enough to keep the four parts under every screen. */
+--- a/src/ui/Audition.tsx
++++ b/src/ui/Audition.tsx
+@@ -209,6 +209,8 @@ function Room({ who }: { who?: number }) {
+           {step ? <p className="px-1 text-center text-sm leading-tight md:text-base"><b>Kiwi:</b> {hint(i, step)}</p> : null}
+-          {step ? null : some.map((q, k) => <Btn key={k} className="w-full px-3 text-sm md:min-h-13 md:text-lg" onClick={q.on}>{q.say}</Btn>)}
++          {/* On an iPad held upright these pair up, so that the room keeps its size */}
++          {step ? null : <div className="contents pad:grid pad:grid-cols-2 pad:gap-1.5">{some.map((q, k) => <Btn key={k} className="w-full px-3 text-sm md:min-h-13 md:text-lg pad:px-2 pad:text-base" onClick={q.on}>{q.say}</Btn>)}</div>}
++          <div className="contents pad:grid pad:grid-cols-2 pad:gap-1.5">
+           {MARKS[step]!.map(([label, k]) => <Stars key={label} label={label} value={marks[k] ?? 0} onPick={(v) => act((d) => rate(d, i.id, k, v))} />)}
+-          {step === 2 ? <p className="px-1 text-center text-xs leading-tight text-muted">Visuals means style and stage presence.</p> : null}
+-          <div className={`grid gap-1.5 md:text-base ${again ? "grid-cols-1" : "grid-cols-2"}`}>
++          {step === 2 ? <p className="px-1 text-center text-xs leading-tight text-muted pad:col-span-2">Visuals means style and stage presence.</p> : null}
++          <div className={`grid gap-1.5 md:text-base ${again ? "grid-cols-1" : "grid-cols-2"} ${step ? "pad:col-span-2" : ""}`}>
+             {step ? <Btn className="text-base!" onClick={() => setRound(round + 1)}>{step === 1 ? "Sing again" : "Dance again"}</Btn> : <Btn kind="line" className="text-base!" onClick={() => setPage(page + 1)}>Other questions</Btn>}
+@@ -216,2 +218,3 @@ function Room({ who }: { who?: number }) {
+           </div>
++          </div>
+         </>
+--- a/src/ui/Cast.tsx
++++ b/src/ui/Cast.tsx
+@@ -5,2 +5,3 @@ import { eye, lineup, perform, type Show as Stage } from "../art/stage.ts";
+ import { lines, SLIPS, slips } from "../art/troupe.ts";
++import { dressed } from "../art/practice.ts";
+ import { singer } from "../audio/sing.ts";
+@@ -131,3 +132,3 @@ const slipped = (m: Idol[], round: number) => {
+ /** How many teams fit on the screen at once, when each needs `tall` pixels. */
+-const fits = (tall: number) => {
++const fits = (tall: number, least = 2) => {
+   const wide = window.matchMedia?.("(max-height:480px) and (min-width:540px), (min-width:900px)").matches;
+@@ -135,4 +136,4 @@ const fits = (tall: number) => {
+   const big = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
+-  const n = Math.max(1, Math.floor((window.innerHeight / big - (wide ? 160 : 215)) / tall));
+-  return wide ? 2 * n : Math.max(2, n);
++  const n = Math.max(least && 1, Math.floor((window.innerHeight / big - (wide ? 160 : 215)) / tall));
++  return wide ? 2 * n : Math.max(least, n);
+ };
+@@ -186,3 +187,3 @@ export function ShowFlow() {
+       <Screen title={`Round ${show.round}: ${teams.length} teams`} sub={held !== undefined ? `Tap someone in another team to swap with ${who(s, held)?.n}, or a free place` : show.cake || `${pool.length} trainees, at most ${TEAM_MAX} in a team. Tap someone to move them.`} onBack={back}>
+-        <div className="grid min-h-0 flex-1 auto-rows-[minmax(0,11rem)] content-center gap-1.5 side:grid-cols-2">
++        <div className="grid min-h-0 flex-1 auto-rows-[minmax(0,14rem)] content-center gap-1.5 side:grid-cols-2">
+           {teams.slice(now * per, now * per + per).map((t, j) => {
+@@ -225,2 +226,4 @@ export function ShowFlow() {
+     const now = Math.min(page, pages - 1);
++    // With room to spare, as on a tablet, you see who is practising
++    const faces = teams.slice(now * per, now * per + per).length <= fits(262, 0);
+     const pickOf = (k: number) => coach[k] ?? bestCoach(s, teams[k]!);
+@@ -236,2 +239,12 @@ export function ShowFlow() {
+                 <p className="mb-1 text-sm leading-tight"><b>Team {letter(k)}</b>, {COVER_SONGS[t.song]!.t}<span className="block text-xs text-muted">Needs {need.toLowerCase()}. Energy {Math.round(crew(s, t.ids).reduce((a, i) => a + i.en, 0) / Math.max(1, t.ids.length))}, mood {Math.round(t.mood)}.</span></p>
++                {faces ? (
++                  <div className="mb-1 grid h-24 auto-cols-fr grid-flow-col gap-1">
++                    {crew(s, t.ids).map((i) => (
++                      <span key={i.id} className="flex min-w-0 flex-col items-center">
++                        <Face d={dressed(lookOf(i))} c={tint(k)[1]} className="min-h-0 w-full flex-1" />
++                        <span className="w-full truncate text-center text-[0.6875rem] leading-tight font-bold">{i.n}</span>
++                      </span>
++                    ))}
++                  </div>
++                ) : null}
+                 <div className="mb-1 grid grid-cols-4 gap-1 text-center text-[0.6875rem] leading-tight text-muted">
