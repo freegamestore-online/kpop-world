@@ -1,0 +1,136 @@
+--- a/src/ui/Goods.tsx
++++ b/src/ui/Goods.tsx
+@@ -28,3 +28,3 @@ function sleeve(x: C2, g: Group, m: Parameters<typeof cast>[0], c: Cover, title:
+   const ink = c.bg === 2 || c.bg === 4 ? "#ffffff" : inkOn(c.c1);
+-  if (c.art === 0) lineup(x, people, r * 2, r * 2.05, dpr, 0, g.era.form, "calm", 1, r * 0.34);
++  if (c.art === 0) lineup(x, people, r * 2, r * 1.97, dpr, 0, g.era.form, "calm", 1, r * 0.34);
+   else if (c.art === 1) logo(x, g.logo, g.name, r, r * 0.98, r * 1.7, r * 1.2, ink);
+@@ -68,3 +68,3 @@ export function Album({ id }: { id: number }) {
+     <Screen title="Album cover" sub={albumName(g.era)} onBack={back} art={<Art label="Album cover" draw={(x, w, h, dpr) => { room(x, w, h, light(g.c1, 0.6), "#fdeaf4"); sleeve(x, g, m, c, albumName(g.era), w / 2, h / 2, Math.min(w, h) * 0.45, dpr); }} />}>
+-      <Field label="Album title" value={g.era.name ?? g.era.song.title} max={24} onChange={(v) => set((e) => { e.name = v; })} />
++      <Field label="Album title" value={g.era.name ?? albumName(g.era)} max={24} onChange={(v) => set((e) => { e.name = v; })} />
+       <Pick label="Background" value={COVERS[c.bg]} onStep={(k) => set((e) => { e.cover.bg = step(c.bg, k, COVERS.length); })} />
+--- a/src/ui/Group.tsx
++++ b/src/ui/Group.tsx
+@@ -8,3 +8,3 @@ import { albumName, APP, balance, big, calls, chem, crew, danceScore, front, goo
+ import { Art, Bar, Btn, cast, Pick, room, Screen, StageName, step, Tabs, useGame, useGroup } from "./kit.tsx";
+-import { mark3, Row, useEra } from "./Make.tsx";
++import { keen3, mark3, Row, useEra } from "./Make.tsx";
+ import { needsSong } from "./Producers.tsx";
+@@ -28,5 +28,5 @@ export function Hub({ id }: { id: number }) {
+   const tile = (n: string, d: string, v: View, dot?: number | string, off?: boolean) => (
+-    <Btn key={n} off={off} onClick={() => go(v)} className="relative flex-col gap-0! px-0.5!">
+-      <span className="text-[0.8125rem] tracking-tight">{n}</span>
+-      <span className="max-w-full truncate text-[0.6875rem] font-normal text-muted">{d}</span>
++    <Btn key={n} off={off} onClick={() => go(v)} className="relative flex-col gap-0! px-0.5! lg:tall:min-h-[4.25rem]">
++      <span className="text-[0.8125rem] tracking-tight lg:tall:text-sm">{n}</span>
++      <span className="max-w-full truncate text-[0.6875rem] font-normal text-muted lg:tall:text-xs">{d}</span>
+       {dot ? <span className="absolute -top-1 -right-1 min-w-5 rounded-full bg-accent px-1 text-xs text-paper">{dot}</span> : null}
+@@ -55,5 +55,5 @@ export function Hub({ id }: { id: number }) {
+           <div className="grid grid-cols-3 gap-1">
+-            {tile(e.more ? "Songs" : "Song", needsSong(g) ? "Not chosen" : mark3(songScore(e.song, e.concept, m, s.trend).v), { k: "song", id }, needsSong(g) ? "!" : 0)}
++            {tile(e.more ? "Songs" : "Song", needsSong(g) ? "Not chosen" : keen3(songScore(e.song, e.concept, m, s.trend).v), { k: "song", id }, needsSong(g) ? "!" : 0)}
+             {tile("Concept", c.n, { k: "era", id })}
+-            {tile("Style", mark3(styleScore(g, e, m).v), { k: "style", id })}
++            {tile("Style", keen3(styleScore(g, e, m).v), { k: "style", id })}
+             {tile("Dance", mark3(danceScore(e.moves, e.form, e.concept, e.song, m).v), { k: "dance", id })}
+@@ -65,3 +65,3 @@ export function Hub({ id }: { id: number }) {
+       )}
+-      <div className={`grid gap-1 ${out ? "grid-cols-4" : "grid-cols-3"}`}>
++      <div className={`grid gap-1 ${out ? "grid-cols-4 lg:tall:grid-cols-2" : "grid-cols-3"}`}>
+         {band}
+@@ -71,3 +71,3 @@ export function Hub({ id }: { id: number }) {
+       {out ? (
+-        <Btn kind="main" onClick={() => go({ k: "song", id })}>Make a new song or album</Btn>
++        <Btn kind="main" onClick={() => go({ k: "song", id })}>{g.desk?.took.length ? "Finish picking your songs" : "Make a new song or album"}</Btn>
+       ) : needsSong(g) ? (
+--- a/src/ui/Make.tsx
++++ b/src/ui/Make.tsx
+@@ -24,2 +24,4 @@ export function useEra(id: number) {
+ export const mark3 = (v: number) => (v >= 80 ? "Great" : v >= 60 ? "Good" : v >= 40 ? "Okay" : "Weak");
++/** The same word for a song or a look as on release day, where half-good work earns less. */
++export const keen3 = (v: number) => mark3((Math.min(100, v) / 100) ** 1.8 * 115);
+ 
+@@ -86,3 +88,3 @@ export function StyleRoom({ id, who: first }: { id: number; who?: number }) {
+       title={`Dress ${i.n}`}
+-      sub={`${c.n} era: ${mark3(score.v)}. ${score.why}`}
++      sub={`${c.n} era: ${keen3(score.v)}. ${score.why}`}
+       onBack={back}
+--- a/src/ui/Practice.tsx
++++ b/src/ui/Practice.tsx
+@@ -41,3 +41,5 @@ export function Practice({ id }: { id: number }) {
+   const [one, setOne] = useState(0);
+-  const [tab, setTab] = useState(0);
++  // Until they have practised in front of you there is nothing to give feedback on, so it opens on talking
++  const [tab, setTab] = useState(1);
++  const [ran, setRan] = useState(false);
+   const [talk, setTalk] = useState<Record<number, [number, string][]>>({});
+@@ -154,2 +156,4 @@ export function Practice({ id }: { id: number }) {
+     eye.current = kind === 1 ? { x: 0, z: 6.95, yaw: Math.PI } : { x: 0, z: 0.7, yaw: 0 };
++    setTab(0);
++    setRan(true);
+     setRun({ kind, key: performance.now(), who: front(up, g.leader).map((q) => q.id), at: performance.now() });
+@@ -159,3 +163,3 @@ export function Practice({ id }: { id: number }) {
+     const p = here.find((q) => q.id === who);
+-    if (p && !muted && !talk[who]) void speak(wake(), p, [aside(p, benched(g, p))], 700);
++    if (p && !muted && !talk[who]) void speak(wake(), p, [aside(p, benched(g, p), !ran)], 700);
+     if (!run) goal.current = { id: who };
+@@ -321,3 +325,3 @@ export function Practice({ id }: { id: number }) {
+           <div className="min-h-11 rounded-2xl bg-panel px-3 py-1.5 text-base leading-snug" aria-live="polite">
+-            {said.length ? said.map(([k, v], n) => <p key={n} className={k === 1 ? "font-bold" : "text-sm text-muted"}>{k === 0 ? "You: " : ""}{v}</p>) : <p>{aside(i, benched(g, i))}</p>}
++            {said.length ? said.map(([k, v], n) => <p key={n} className={k === 1 ? "font-bold" : "text-sm text-muted"}>{k === 0 ? "You: " : ""}{v}</p>) : <p>{aside(i, benched(g, i), !ran)}</p>}
+           </div>
+--- a/src/ui/Press.tsx
++++ b/src/ui/Press.tsx
+@@ -92,3 +92,3 @@ export function Interview({ g, m, show, qs, talk, setTalk, onDone, onBack }: { g
+       ) : over ? <Btn kind="main" onClick={() => { hush(); onDone(talk); }}>Post it</Btn>
+-        : <Btn kind="main" off={!n} onClick={next}>{!n ? "Listen" : q === undefined ? "Say goodbye" : "Next question"}</Btn>}
++        : <Btn kind="main" off={!n} onClick={next}>{!n ? "Listening" : q === undefined ? "Say goodbye" : "Next question"}</Btn>}
+     </Screen>
+--- a/src/ui/Producers.tsx
++++ b/src/ui/Producers.tsx
+@@ -80,3 +80,4 @@ export function Producers({ g, m, back }: { g: Group; m: Idol[]; back: () => voi
+   const mine = (x: typeof s) => x.groups.find((q) => q.id === g.id)!;
+-  const [at, setAt] = useKeep("at", 0);
++  // Coming back to a half-picked album opens on a song you have not taken yet
++  const [at, setAt] = useKeep("at", Math.max(0, d ? d.list.findIndex((t) => !d.took.includes(t)) : 0));
+   const [on, setOn] = useState(false);
+--- a/src/ui/Studio.tsx
++++ b/src/ui/Studio.tsx
+@@ -121,3 +121,11 @@ export function Home() {
+       </div>
+-      <p className="truncate px-1 text-xs text-muted">{s.news[0]}</p>
++      <p className="truncate px-1 text-xs text-muted lg:tall:hidden">{s.news[0]}</p>
++      {s.news.length ? (
++        <section className="mt-2 hidden rounded-2xl bg-panel p-4 lg:tall:block">
++          <h3 className="pb-1 font-bold">Company news</h3>
++          <ul className="space-y-2 text-sm leading-snug">
++            {s.news.slice(0, 5).map((t, i) => <li key={`${t}${i}`} className={i ? "text-muted" : "font-bold"}>{t}</li>)}
++          </ul>
++        </section>
++      ) : null}
+     </Screen>
+@@ -186,6 +194,6 @@ export function Groups() {
+       {s.groups.length ? (
+-        <div className="grid min-h-0 flex-1 auto-rows-[minmax(0,12rem)] gap-1.5 side:grid-cols-2">
++        <div className="grid min-h-0 flex-1 auto-rows-[minmax(0,12rem)] gap-1.5 side:grid-cols-2 pad:auto-rows-[minmax(0,17rem)] lg:auto-rows-[minmax(0,17rem)]">
+           {s.groups.map((g) => (
+             <button key={g.id} type="button" onClick={() => go({ k: "group", id: g.id })} className="flex min-h-0 overflow-hidden rounded-2xl bg-panel text-left active:scale-[.98]">
+-              <span className="pointer-events-none h-full w-2/5 shrink-0">
++              <span className="pointer-events-none h-full w-2/5 shrink-0 pad:w-1/2 lg:w-3/5">
+                 <Art label="" draw={(x, w, h, dpr) => { room(x, w, h, g.c1, g.c2); lineup(x, cast(front(crew(s, g.members), g.leader), g.era.fits), w, h, dpr, 0, 0, "smile", 0.97); }} />
+@@ -193,6 +201,6 @@ export function Groups() {
+               <span className="flex min-w-0 flex-1 flex-col justify-center px-3 py-1">
+-                <span className="truncate font-display text-base font-bold">{g.name}</span>
+-                <span className="truncate text-xs text-muted">{state(g)}</span>
+-                <span className="truncate text-xs"><b>{big(g.fans)}</b> fans, <b>{won(g.purse)}</b></span>
+-                <span className="truncate text-xs text-muted">{PLANS[g.plan]!.n} this week</span>
++                <span className="truncate font-display text-xl font-bold">{g.name}</span>
++                <span className="text-sm leading-tight text-muted">{state(g)}</span>
++                <span className="truncate text-sm"><b>{big(g.fans)}</b> fans, <b>{won(g.purse)}</b></span>
++                <span className="truncate text-sm text-muted">{PLANS[g.plan]!.n} this week</span>
+               </span>
+@@ -263,2 +271,3 @@ export function Charts() {
+       )}
++      {!tab && all.length && !s.chart.slice(0, 10).some((r) => r.mine) ? <p className="px-1 text-center text-sm text-muted">None of your songs are in the top 10 this week.</p> : null}
+     </Screen>
