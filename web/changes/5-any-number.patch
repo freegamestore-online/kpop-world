@@ -1,0 +1,280 @@
+--- a/src/game/core.ts
++++ b/src/game/core.ts
+@@ -47,9 +47,7 @@ export const SIGN = 1;
+ export const AUDITION = 3;
+-export const MAX_TRAINEES = 40;
+-/** The most trainees one survival show takes, the newest ones. */
+-export const SHOW_MAX = 16;
++export const MAX_TRAINEES = 99;
++/** The most people in one survival show team. There are as many teams as that takes. */
++export const TEAM_MAX = 5;
+ /** How many people stand in the line at one audition. */
+ export const LINE = 24;
+-/** The most people one audition can send through to the survival show. */
+-export const PLACES = 12;
+ export const AGES: [number, number] = [13, 19];
+--- a/src/game/people.ts
++++ b/src/game/people.ts
+@@ -1,3 +1,3 @@
+ import { type Fit, type Look } from "../art/look.ts";
+-import { AUDITION, clamp, type Four, type Hall, type Idol, int, LINE, type Line, MAX_GROUPS, MAX_TRAINEES, pick, PLACES, type Queue, rnd, SHOW_MAX, shuffle, SIGN, type State } from "./core.ts";
++import { AUDITION, clamp, type Four, type Hall, type Idol, int, LINE, type Line, MAX_GROUPS, MAX_TRAINEES, pick, type Queue, rnd, shuffle, SIGN, type State } from "./core.ts";
+ import { NAMES, TRAITS } from "./data.ts";
+@@ -172,4 +172,4 @@ export function callBack(s: State) {
+ }
+-/** How many people this audition can still take. */
+-export const places = (s: State) => Math.max(0, Math.min(PLACES, MAX_TRAINEES - s.trainees.length, Math.max(4, Math.floor(s.cash / SIGN))));
++/** How many people this audition can still take: everyone, as long as there is money for them. */
++export const places = (s: State) => Math.max(0, Math.min(MAX_TRAINEES - s.trainees.length, Math.max(4, Math.floor(s.cash / SIGN))));
+ /** Sign the chosen ones and send the others home. */
+@@ -205,3 +205,3 @@ export const line = (s: State, boys: boolean) => {
+   const now = all.filter((i) => !i.old);
+-  return (now.length < 4 ? [...now, ...all.filter((i) => i.old).slice(0, 8 - now.length)] : now).slice(-SHOW_MAX);
++  return now.length < 4 ? [...now, ...all.filter((i) => i.old).slice(0, 8 - now.length)] : now;
+ };
+--- a/src/game/renew.ts
++++ b/src/game/renew.ts
+@@ -1,2 +1,2 @@
+-import { AGES, AUDITION, type Idol, pick, rnd, shuffle, type State } from "./core.ts";
++import { AGES, AUDITION, type Idol, pick, rnd, shuffle, type State, TEAM_MAX } from "./core.ts";
+ import { OLD_RIVALS, RIVALS, TITLES } from "./data.ts";
+@@ -73,5 +73,10 @@ export function renew(s: State): State {
+       show.day = 1;
+-      mixTeams(s, pool.length < 6 || show.teams.length < 3 ? 2 : 3);
++      mixTeams(s, show.teams.length);
+     }
+   }
++  // Teams were once as big as you liked. Five is the most now, so a round under way starts again with smaller ones.
++  if (s.show && s.show.phase !== "done" && s.show.teams.some((t) => t.ids.length > TEAM_MAX)) {
++    if (s.show.phase !== "wait") { s.show.phase = "teams"; s.show.day = 1; }
++    mixTeams(s, s.show.teams.length);
++  }
+   return s;
+--- a/src/game/show.ts
++++ b/src/game/show.ts
+@@ -1,2 +1,2 @@
+-import { clamp, type Idol, mean, type Part, pick, rnd, shuffle, type State, type Team } from "./core.ts";
++import { clamp, type Idol, mean, type Part, pick, rnd, shuffle, type State, type Team, TEAM_MAX } from "./core.ts";
+ import { COACHES, COVER_SONGS, GENRES } from "./data.ts";
+@@ -12,5 +12,7 @@ export function openShow(s: State, boys = mostly(s.trainees)): boolean {
+   s.show = { boys, round: 1, phase: "teams", day: 1, teams: [], points: {}, next: s.week };
+-  mixTeams(s, n >= 9 ? 3 : 2);
++  mixTeams(s, teamRange(n)[0]);
+   return true;
+ }
++/** The fewest and the most teams n people can make, with five at most and two at least in each. */
++export const teamRange = (n: number): [number, number] => [Math.max(2, Math.ceil(n / TEAM_MAX)), Math.max(2, Math.floor(n / 2))];
+ const blank = (ids: number[], song: number): Team => ({ ids, song, learn: [10, 10, 10, 10], mood: 50, log: "", sparks: [] });
+@@ -19,14 +21,52 @@ export function mixTeams(s: State, n: number) {
+   const ids = shuffle(s, line(s, !!show.boys).map((i) => i.id));
+-  const songs = shuffle(s, COVER_SONGS.map((_, i) => i));
+-  show.teams = Array.from({ length: n }, (_, k) => blank(ids.filter((_, i) => i % n === k), show.teams[k]?.song ?? songs[k]!));
++  const [least, most] = teamRange(ids.length);
++  n = Math.max(least, Math.min(most, n));
++  // Teams keep the song you gave them, and new teams get one nobody has yet
++  const kept = show.teams.slice(0, n).map((t) => t.song);
++  const songs = shuffle(s, COVER_SONGS.map((_, i) => i)).sort((x, y) => Number(kept.includes(x)) - Number(kept.includes(y)));
++  show.teams = Array.from({ length: n }, (_, k) => blank(ids.filter((_, i) => i % n === k), kept[k] ?? songs[(k - kept.length) % songs.length]!));
+ }
+-/** Move a trainee to the next team. */
+-export function shift(s: State, id: number) {
++/** Move a trainee to another team, or have them change places with someone. False when that team is full. */
++export function shift(s: State, id: number, to: number, swap?: number): boolean {
+   const t = s.show!.teams;
+-  const at = t.findIndex((x) => x.ids.includes(id));
+-  t[at]!.ids = t[at]!.ids.filter((x) => x !== id);
+-  t[(at + 1) % t.length]!.ids.push(id);
++  const from = t.find((x) => x.ids.includes(id));
++  const next = t[to];
++  if (!from || !next || (from === next && swap === undefined)) return false;
++  if (swap === undefined) {
++    if (next.ids.length >= TEAM_MAX) return false;
++    from.ids = from.ids.filter((x) => x !== id);
++    next.ids.push(id);
++    return true;
++  }
++  if (from === next) return false;
++  from.ids = from.ids.map((x) => (x === id ? swap : x));
++  next.ids = next.ids.map((x) => (x === swap ? id : x));
++  return true;
++}
++/** What the coaches would do themselves: rest when they are tired, else whatever the song needs most. */
++export function bestCoach(s: State, t: Team): number {
++  if (mean(crew(s, t.ids).map((i) => i.en)) < 45) return 5;
++  if (t.mood < 35) return 4;
++  const w = GENRES[COVER_SONGS[t.song]!.g]!.w;
++  const want = [0, 1, 2, 3].map((k) => (k < 3 ? w[k as 0] : 2) * (105 - t.learn[k as 0]));
++  return want.indexOf(Math.max(...want));
++}
++/** Leave the rest of this round's practice to the coaches. */
++export function autoCoach(s: State) {
++  while (s.show?.phase === "practice") coachDay(s, s.show.teams.map((t) => bestCoach(s, t)));
++}
++/** The producer's heart goes to the best on stage when nobody was picked by hand. */
++export const autoHeart = (t: Team) => { t.heart ??= t.mvp; };
++/** Run everything that is left of the show at once, right up to choosing the line-up. */
++export function skipShow(s: State) {
++  for (let k = 0; k < 9 && s.show && s.show.phase !== "done"; k++) {
++    if (s.show.phase === "wait") mixTeams(s, s.show.teams.length);
++    if ((s.show.phase === "teams" || s.show.phase === "wait") && !startPractice(s)) { mixTeams(s, s.show.teams.length); startPractice(s); }
++    autoCoach(s);
++    for (const t of s.show.teams) autoHeart(t);
++    endRound(s);
++  }
+ }
+ export function startPractice(s: State): boolean {
+-  if (s.show!.teams.some((t) => t.ids.length < 2)) return false;
++  if (s.show!.teams.some((t) => t.ids.length < 2 || t.ids.length > TEAM_MAX)) return false;
+   s.show!.phase = "practice";
+--- a/src/art/pose.ts
++++ b/src/art/pose.ts
+@@ -27,7 +27,8 @@ export const dance = (move: Move, beat: number): Pose => steps((i) => count(move
+ export type Slip = 0 | 1 | 2 | 3 | 4;
+-const luck = (a: number, b: number) => (Math.imul(a * 7919 + b * 104729 + 31, 2654435761) >>> 12) % 1000 / 1000;
+-/** Weak dancers slip up again and again, good ones hardly ever. `skill` runs from 0 to 1. */
++export const luck = (a: number, b: number) => (Math.imul(a * 7919 + b * 104729 + 31, 2654435761) >>> 12) % 1000 / 1000;
++/** Someone dancing alone: a weak dancer slips up now and then, a good one hardly ever. `skill` runs from 0 to 1. */
+ export function slip(id: number, block: number, skill: number): Slip {
+-  const odds = skill < 0.36 ? 0.8 : skill < 0.5 ? 0.45 : skill < 0.6 ? 0.18 : skill < 0.72 ? 0.05 : 0;
+-  return luck(id, block) < odds ? ((1 + ((id * 3 + block) % 4)) as Slip) : 0;
++  const odds = skill < 0.36 ? 0.3 : skill < 0.5 ? 0.16 : skill < 0.6 ? 0.08 : 0;
++  // The first full stretch shows it, so nobody weak gets away with it
++  return (skill < 0.36 && block % 4 === 1) || luck(id, block) < odds ? ((1 + ((id * 3 + block) % 4)) as Slip) : 0;
+ }
+--- a/src/art/troupe.ts
++++ b/src/art/troupe.ts
+@@ -2,3 +2,3 @@
+ import type { Fault } from "../game/core.ts";
+-import { type Count, count, idle, type Slip, slip, steps, travel, trip } from "./pose.ts";
++import { type Count, count, idle, luck, type Slip, steps, travel, trip } from "./pose.ts";
+ import { MOVES, SOLOS } from "./steps.ts";
+@@ -176,2 +176,25 @@ const known = (v?: number[] | Fault[]): v is Fault[] => !!v && typeof v[0] !== "
+ const wrong = (v: Fault[], id: number, block: number) => (v.find((f) => f.id === id && f.block === block && f.kind < 5)?.kind ?? 0) as Slip;
++/** Only a few things go wrong in a performance, never two at once, and mostly to those who dance least well. Nobody slips up on their own line. */
++export function few(list: Line[], ids: number[], skill: number[], take: number): Fault[] {
++  const many = (v: number, id: number) => (v < 0.36 ? 2 : v < 0.5 ? 1 : v < 0.6 ? Number(luck(id, take + 3) < 0.35) : 0);
++  const end = list.at(-1)?.from ?? 0;
++  const free = Array.from({ length: Math.max(0, Math.ceil(end / 8)) }, (_, b) => b).filter((b) => b);
++  const out: Fault[] = [];
++  const order = ids.map((id, i) => ({ id, v: skill[i]! })).sort((a, b) => a.v - b.v);
++  const most = Math.min(4, Math.floor(free.length / 2));
++  for (const lap of [1, 2]) for (const { id, v } of order) {
++    if (out.length >= most || many(v, id) < lap) continue;
++    const open = free.filter((b) => !out.some((f) => f.block === b || (f.id === id && Math.abs(f.block - b) < 2)) && !list.some((l) => l.ids.includes(id) && l.from < b * 8 + 7 && l.to > b * 8 + 1));
++    const block = open[Math.floor(luck(id * 3 + lap, take + 7) * open.length)];
++    if (block !== undefined) out.push({ id, block, kind: (1 + ((id * 3 + block + take) % 4)) as Slip & Fault["kind"] });
++  }
++  return out;
++}
++let last: { key: string; list: Fault[] } | undefined;
++const chosen = (list: Line[], ids: number[], skill: number[] | Fault[], take: number): Fault[] => {
++  if (known(skill)) return skill;
++  const key = JSON.stringify([list, ids, skill, take]);
++  if (last?.key !== key) last = { key, list: few(list, ids, skill, take) };
++  return last.list;
++};
+ export function troupe(p: Plan, ids: number[], moves: number[], beat: number, t: number, now: number, skill?: number[] | Fault[], take = 0): Placed[] {
+@@ -217,2 +240,3 @@ export function troupe(p: Plan, ids: number[], moves: number[], beat: number, t:
+   const block = Math.floor(Math.max(0, beat) / 8);
++  const off = skill && chosen(p.lines, ids, skill, take);
+   return ids.map((id, i) => {
+@@ -223,3 +247,3 @@ export function troupe(p: Plan, ids: number[], moves: number[], beat: number, t:
+     const late = (((id * 37) % 11) / 11 - 0.5) * 0.16;
+-    const kind = known(skill) ? wrong(skill, id, block) : skill && !sings ? slip(id, block + take * 11, skill[i]!) : 0;
++    const kind = off ? wrong(off, id, block) : 0;
+     const { pose, step, oops } = trip(kind, (b) => steps((j) => part(p, moves, id, i, j), b + late), beat, beat - block * 8, t, id);
+@@ -231,14 +255,10 @@ export function troupe(p: Plan, ids: number[], moves: number[], beat: number, t:
+ export const SLIPS = ["", "came in late", "went the wrong way", "forgot the next move", "stumbled, but got right back in"];
+-/** Every slip on stage up to a beat, for those who aren't singing at that moment. */
++/** Every slip on stage up to a beat, in the order they happen. */
+ export function slips(list: Line[], ids: number[], skill: number[] | Fault[], beat: number, take = 0): { id: number; kind: Slip; block: number }[] {
++  const off = chosen(list, ids, skill, take);
+   const out: { id: number; kind: Slip; block: number }[] = [];
+-  for (let block = 0; block * 8 + 1.5 < beat; block++) ids.forEach((id, i) => {
+-    if (known(skill)) {
+-      const kind = wrong(skill, id, block);
+-      if (kind) out.push({ id, kind, block });
+-      return;
+-    }
+-    const kind = slip(id, block + take * 11, skill[i]!);
+-    if (kind && !list.some((l) => l.ids.includes(id) && l.from <= block * 8 + 3 && l.to > block * 8 + 3)) out.push({ id, kind, block });
+-  });
++  for (let block = 0; block * 8 + 1.5 < beat; block++) for (const id of ids) {
++    const kind = wrong(off, id, block);
++    if (kind) out.push({ id, kind, block });
++  }
+   return out;
+--- a/scripts/make-cast.mjs
++++ b/scripts/make-cast.mjs
+@@ -323,3 +323,3 @@ function face(m, others) {
+ }
+-/** Hair, kept as separate locks so that a fringe can go with any back. */
++/** Hair, kept as separate locks so that a fringe can go with any back. "wisp" locks stick out at the sides and are never drawn. */
+ function hair(m, plain, grow = 1) {
+@@ -337,3 +337,3 @@ function hair(m, plain, grow = 1) {
+   // Cat ears and robot ears stay behind
+-  const p = part(m, 2, (mat, qi) => plain.test(mat) && !(m.name === "HairSample_Female" && qi < 6), { bare: true, ranges: ({ qi }) => { const l = low[qi]; return l.tail ? "tails" : l.bun ? "buns" : l.z > 0.045 && l.y > 0.035 && Math.abs(l.x) < 0.075 ? "fringe" : l.z > 0.0 && Math.abs(l.x) > 0.045 && l.y > -0.3 && l.y < 0.09 ? "side" : l.y < -0.12 ? "long" : "cap"; } });
++  const p = part(m, 2, (mat, qi) => plain.test(mat) && !(m.name === "HairSample_Female" && qi < 6), { bare: true, ranges: ({ qi }) => { const l = low[qi]; if (m.name === "Sendagaya_Shino" && qi > 42) return "wisp"; return l.tail ? "tails" : l.bun ? "buns" : l.z > 0.045 && l.y > 0.035 && Math.abs(l.x) < 0.075 ? "fringe" : l.z > 0.0 && Math.abs(l.x) > 0.045 && l.y > -0.3 && l.y < 0.09 ? "side" : l.y < -0.12 ? "long" : "cap"; } });
+   for (let i = 0; i < p.pos.length; i += 3) for (let k = 0; k < 3; k++) p.pos[i + k] = (p.pos[i + k] - h[k]) * HEADS[m.name] * grow;
+--- a/src/ui/kit.tsx
++++ b/src/ui/kit.tsx
+@@ -245 +245,3 @@ export function GroupPick({ off, onPick }: { off?: boolean; onPick: (boys: boole
+ }
++/** Steps through a long list when there is more than fit. */
++export const Pages = ({ page, pages, onPage, label = "Teams" }: { page: number; pages: number; onPage: (p: number) => void; label?: string }) => (pages > 1 ? <Pick label={label} value={`${page + 1} of ${pages}`} onStep={(d) => onPage((page + d + pages) % pages)} /> : null);
+--- a/src/ui/Studio.tsx
++++ b/src/ui/Studio.tsx
+@@ -5,4 +5,4 @@ import { wake } from "../audio/synth.ts";
+ import { GENRES, PLANS, ROOMS, STATS, TRAITS } from "../game/data.ts";
+-import { big, BRANDS, build, calls, canForm, line, type Digest, FLOP, front, GOALS, type Group, LINE, MAX_GROUPS, MAX_TRAINEES, release, roomCost, side, type State, trending, TV, undecided, upkeep, wait, waiting, week, who, won, crew, lookOf } from "../game/engine.ts";
+-import { Age, Art, Bar, Btn, cast, Face, room, Screen, StageName, useGame, type View } from "./kit.tsx";
++import { big, BRANDS, build, calls, canForm, line, type Digest, FLOP, front, GOALS, type Group, LINE, MAX_GROUPS, release, roomCost, side, type State, trending, TV, undecided, upkeep, wait, waiting, week, who, won, crew, lookOf } from "../game/engine.ts";
++import { Age, Art, Bar, Btn, cast, Face, room, Pages, Screen, StageName, useGame, type View } from "./kit.tsx";
+ import { birthday } from "../game/time.ts";
+@@ -108,5 +108,6 @@ export function Trainees() {
+   const show = s.show;
++  const [sheet, setSheet] = useState(0);
+   const label = !show ? "Survival show" : show.phase === "wait" ? "Show: next week" : show.phase === "done" ? "Show is over" : "Continue show";
+   return (
+-    <Screen title="Trainees" sub={`${s.trainees.length} of ${MAX_TRAINEES} places used`}>
++    <Screen title="Trainees" sub={`${s.trainees.length} ${s.trainees.length === 1 ? "trainee" : "trainees"} in your company`}>
+       <div className="grid grid-cols-3 gap-1.5">
+@@ -118,3 +119,3 @@ export function Trainees() {
+         <div className={`grid min-h-0 flex-1 auto-rows-fr ${s.trainees.length > 24 ? "grid-cols-6" : s.trainees.length > 16 ? "grid-cols-5" : "grid-cols-4"} gap-1.5 side:grid-cols-8`}>
+-          {[...s.trainees].reverse().map((i) => (
++          {[...s.trainees].reverse().slice(sheet * 36, sheet * 36 + 36).map((i) => (
+             <button key={i.id} type="button" onClick={() => go({ k: "person", id: i.id })} className="relative flex min-h-0 flex-col overflow-hidden rounded-2xl bg-panel active:scale-95">
+@@ -127,2 +128,3 @@ export function Trainees() {
+       ) : <p className="m-auto max-w-xs text-center text-muted">Nobody has signed yet. Hold an audition and choose who goes into your survival show.</p>}
++      <Pages label="Trainees" page={sheet} pages={Math.ceil(s.trainees.length / 36)} onPage={setSheet} />
+     </Screen>
+--- a/src/ui/Audition.tsx
++++ b/src/ui/Audition.tsx
+@@ -56,3 +56,3 @@ function Invite() {
+ const hello = (i: Idol) => HELLO[i.id % HELLO.length]!.replace("{n}", i.n).replace("{a}", String(i.age)) + " " + intro(i);
+-/** Everything said so far, newest at the bottom, like a script. Built from the bottom up, so the newest line stays in view when its size changes. */
++/** Everything said so far, newest at the bottom, like a script. It starts as small as the first line and grows as you talk. Built from the bottom up, so the newest line stays in view when its size changes. */
+ function Script({ i, lines }: { i: Idol; lines: Line[] }) {
+@@ -61,3 +61,3 @@ function Script({ i, lines }: { i: Idol; lines: Line[] }) {
+   return (
+-    <div ref={box} className="flex h-20 min-h-14 shrink flex-col-reverse overflow-y-auto rounded-2xl border-2 border-line bg-panel px-3 py-2 text-base leading-snug md:px-4 md:text-xl side:h-auto side:flex-1 [@media(min-height:740px)]:h-32" aria-live="polite" aria-label="What was said">
++    <div ref={box} className="flex max-h-24 min-h-11 shrink flex-col-reverse overflow-y-auto rounded-2xl border-2 border-line bg-panel px-3 py-2 text-base leading-snug md:px-4 md:text-lg side:mt-auto side:max-h-none [@media(min-height:740px)]:max-h-44" aria-live="polite" aria-label="What was said">
+       <div className="space-y-1">
+@@ -141,5 +141,5 @@ function Room({ who }: { who?: number }) {
+   const lines: Line[] = [[1, hello(i)], ...(h.talk[i.id] ?? [])];
+-  // Three at a time: two about them, and in between the song or dance they prepared until you have seen both
++  // Two at a time: one about them, and the song or dance they prepared until you have seen both
+   const left = open(i, had);
+-  const some = [0, 1, 2].map((k) => left[(page * 3 + k) % left.length]!).map((q) => ({ say: q.say, on: () => say(q.say, q.a(i)) }));
++  const some = [0, 1].map((k) => left[(page * 2 + k) % left.length]!).map((q) => ({ say: q.say, on: () => say(q.say, q.a(i)) }));
+   const turn = again ? 0 : !had.includes(SING) ? 1 : !had.includes(DANCE) ? 2 : 0;
+@@ -197,3 +197,3 @@ function Room({ who }: { who?: number }) {
+           {step ? <p className="px-1 text-center text-sm leading-tight md:text-base"><b>Kiwi:</b> {hint(i, step)}</p> : null}
+-          {step ? null : some.map((q, k) => <Btn key={k} className={`w-full px-3 text-sm md:min-h-13 md:text-lg ${k === 2 ? "[@media(max-height:640px)]:hidden" : ""}`} onClick={q.on}>{q.say}</Btn>)}
++          {step ? null : some.map((q, k) => <Btn key={k} className="w-full px-3 text-sm md:min-h-13 md:text-lg" onClick={q.on}>{q.say}</Btn>)}
+           {MARKS[step]!.map(([label, k]) => <Stars key={label} label={label} value={marks[k] ?? 0} onPick={(v) => act((d) => rate(d, i.id, k, v))} />)}
+@@ -232,3 +232,3 @@ function Board({ ids, setIds }: { ids: number[]; setIds: (v: number[]) => void }
+   return (
+-    <Screen title="Your audition board" sub={ids.length >= max ? `All ${max} places in the show are taken` : `${list.length} ${h.boys ? "boys" : "girls"}, ${max} places in the show. ${ids.length} picked`} onBack={back} right={<SwitchKind />}>
++    <Screen title="Your audition board" sub={ids.length >= max && max < list.length ? `${max} picked, and that is all your money can pay for` : `${list.length} ${h.boys ? "boys" : "girls"}, ${ids.length} picked. Pick as many as you like`} onBack={back} right={<SwitchKind />}>
+       <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-6 gap-1 rounded-2xl border-2 border-line bg-cork p-1 side:grid-cols-8 [@media(max-height:480px)]:grid-cols-12">
