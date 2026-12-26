@@ -1,0 +1,130 @@
+--- a/src/ui/Clips.tsx
++++ b/src/ui/Clips.tsx
+@@ -70,3 +70,3 @@ export function Clips({ id, who }: { id: number; who?: number }) {
+   // The way here from a release goes straight to the press conference
+-  const [make, setMake] = useState(!!who);
++  const [make, setMake] = useKeep("make", !!who);
+   if (!g) return null;
+@@ -114,3 +114,3 @@ const Notes = ({ c }: { c: Clip }) => (
+ 
+-function NewClip({ id, first = 0, onBack }: { id: number; first?: number; onBack: () => void }) {
++function NewClip({ id, first = 0, onBack: leave }: { id: number; first?: number; onBack: () => void }) {
+   const { s, act } = useGame();
+@@ -118,9 +118,12 @@ function NewClip({ id, first = 0, onBack }: { id: number; first?: number; onBack
+   const m = present(s, g);
+-  const [kind, setKind] = useState(first);
+-  const [star, setStar] = useState(g.leader);
+-  const [line, setLine] = useState(0);
+-  const [which, setWhich] = useState(0);
++  const [kind, setKind] = useKeep("kind", first);
++  const [star, setStar] = useKeep("star", g.leader);
++  const [line, setLine] = useKeep("line", 0);
++  const [which, setWhich] = useKeep("which", 0);
++  const out = () => { setKind(0); setLine(0); setWhich(0); leave(); };
+   const left = POSTS - posted(s, g);
+   const [res, setRes] = useState<Clip>();
+-  const [live, setLive] = useState<number[]>();
++  // A talk that you leave halfway waits for you, with the answers so far
++  const [live, setLive] = useKeep<number[] | undefined>("live", undefined);
++  const [talk, setTalk] = useKeep<Talk>("talk", []);
+   const [seen, setSeen] = useState(0);
+@@ -148,3 +151,3 @@ function NewClip({ id, first = 0, onBack }: { id: number; first?: number; onBack
+         {done && !res.hot ? <p className="px-2 text-center text-xs text-muted">{res.score >= 50 ? "Try another kind of video, or a song in this season's style." : "Rested members with more practice get more likes."}</p> : null}
+-        <Btn kind="main" onClick={onBack}>{done ? "Continue" : "Skip"}</Btn>
++        <Btn kind="main" onClick={out}>{done ? "Continue" : "Skip"}</Btn>
+       </Screen>
+@@ -153,4 +156,4 @@ function NewClip({ id, first = 0, onBack }: { id: number; first?: number; onBack
+   const chat = TALKS.includes(kind);
+-  const send = (talk?: Talk) => setRes(act((d) => post(d, d.groups.find((q) => q.id === id)!, kind, who.id, line, which % all.length, false, talk)));
+-  if (live) return <Interview g={g} m={m} show={kind === 7} qs={live} onDone={(t) => { setLive(undefined); send(t); }} onBack={() => setLive(undefined)} />;
++  const send = (said?: Talk) => setRes(act((d) => post(d, d.groups.find((q) => q.id === id)!, kind, who.id, line, which % all.length, false, said)));
++  if (live) return <Interview g={g} m={m} show={kind === 7} qs={live} talk={talk} setTalk={setTalk} onDone={(t) => { setLive(undefined); send(t); }} onBack={() => setLive(undefined)} />;
+   const c = { kind, star: who.id, line, song: it.era.song.title };
+@@ -159,3 +162,3 @@ function NewClip({ id, first = 0, onBack }: { id: number; first?: number; onBack
+   return (
+-    <Screen title="New video" sub={it.soon ? `A first look at ${c.song}` : c.song} onBack={onBack} art={<Video g={g} m={m} c={c} burst={0} />}>
++    <Screen title="New video" sub={it.soon ? `A first look at ${c.song}` : c.song} onBack={out} art={<Video g={g} m={m} c={c} burst={0} />}>
+       <Tabs list={["Whole group", "One member", "Talking"]} value={chat ? 2 : K.solo ? 1 : 0} onPick={(i) => { setKind(i === 2 && !pressDue(g) ? 7 : [TOGETHER, ALONE, TALKS][i]![0]!); setLine(0); }} />
+@@ -165,3 +168,3 @@ function NewClip({ id, first = 0, onBack }: { id: number; first?: number; onBack
+       {all.length > 1 ? <Pick label="Song" value={it.soon ? `${c.song}, a first look` : c.song} onStep={(d) => setWhich(step(which, d, all.length))} /> : null}
+-      <Btn kind="main" off={off} onClick={() => { if (chat) { wake(); setLive(act((d) => questions(d, g, kind === 6))); } else send(); }}>{off ? (kind === 6 ? "Next one with your next song" : "Next video next week") : chat ? `Start the ${K.n.toLowerCase()}` : "Post it"}</Btn>
++      <Btn kind="main" off={off} onClick={() => { if (chat) { wake(); setTalk([]); setLive(act((d) => questions(d, g, kind === 6))); } else send(); }}>{off ? (kind === 6 ? "Next one with your next song" : "Next video next week") : chat ? `Start the ${K.n.toLowerCase()}` : "Post it"}</Btn>
+     </Screen>
+--- a/src/ui/Concept.tsx
++++ b/src/ui/Concept.tsx
+@@ -14,3 +14,3 @@ const Swatch = ({ cols }: { cols: readonly string[] }) => (
+ export function ConceptRoom({ id, start = 0 }: { id: number; start?: number }) {
+-  const { g, act, m, s, back, go } = useEra(id);
++  const { g, act, m, s, back, go, home } = useEra(id);
+   const out = !!g?.era.result;
+@@ -58,5 +58,6 @@ export function ConceptRoom({ id, start = 0 }: { id: number; start?: number }) {
+           {worn === plan ? (
+-            <div className="grid grid-cols-2 gap-1">
+-              <Btn onClick={() => setSeed(seed + 1)}>Another idea</Btn>
+-              <Btn kind="main" onClick={() => go({ k: "style", id })}>Change details</Btn>
++            <div className="grid grid-cols-3 gap-1">
++              <Btn onClick={() => setSeed(seed + 1)} className="px-1!">Another idea</Btn>
++              <Btn onClick={() => go({ k: "style", id })} className="px-1!">Change details</Btn>
++              <Btn kind="main" onClick={() => { home(2); go({ k: "group", id }); }}>Done</Btn>
+             </div>
+--- a/src/ui/Group.tsx
++++ b/src/ui/Group.tsx
+@@ -31,3 +31,3 @@ export function Hub({ id }: { id: number }) {
+       <span className="max-w-full truncate text-[0.6875rem] font-normal text-muted">{d}</span>
+-      {dot ? <span className="absolute top-0.5 right-0.5 min-w-5 rounded-full bg-accent px-1 text-xs text-paper">{dot}</span> : null}
++      {dot ? <span className="absolute -top-1 -right-1 min-w-5 rounded-full bg-accent px-1 text-xs text-paper">{dot}</span> : null}
+     </Btn>
+--- a/src/ui/Press.tsx
++++ b/src/ui/Press.tsx
+@@ -63,6 +63,6 @@ export function TalkVideo({ g, m, c, under }: { g: Group; m: Crew; c: Pick<Clip,
+ /** The talk itself: a question comes, you choose who answers, three times. */
+-export function Interview({ g, m, show, qs, onDone, onBack }: { g: Group; m: Crew; show: boolean; qs: number[]; onDone: (t: Talk) => void; onBack: () => void }) {
++export function Interview({ g, m, show, qs, talk, setTalk, onDone, onBack }: { g: Group; m: Crew; show: boolean; qs: number[]; talk: Talk; setTalk: (t: Talk) => void; onDone: (t: Talk) => void; onBack: () => void }) {
+   const { act, muted } = useGame();
+-  const [talk, setTalk] = useState<Talk>([]);
+-  const [l, setL] = useState<Say | undefined>(() => opening(g, m, show));
++  // Coming back halfway goes on with the next question
++  const [l, setL] = useState<Say | undefined>(() => (!talk.length ? opening(g, m, show) : qs[talk.length] === undefined ? closing(g, m, show) : { q: qs[talk.length], t: PRESS[qs[talk.length]!]!.q }));
+   const [busy, setBusy] = useState(true);
+--- a/src/ui/Producers.tsx
++++ b/src/ui/Producers.tsx
+@@ -6,3 +6,3 @@ import { lineAt, type Player, play, stop, voiced, wake } from "../audio/synth.ts
+ import { CONCEPTS, GENRES } from "../game/data.ts";
+-import { chosen, crew, eraSongs, type Group, hunch, type Idol, meet, nextEra, PRODUCERS, producerOf, settle, songOf, take } from "../game/engine.ts";
++import { chosen, crew, eraSongs, type Group, hunch, type Idol, meet, nextEra, PLAYS, PRODUCERS, producerOf, settle, songOf, take } from "../game/engine.ts";
+ import { TRACKS } from "../game/tracks.ts";
+@@ -170,3 +170,3 @@ export function Producers({ g, m, back }: { g: Group; m: Idol[]; back: () => voi
+       <Tabs list={["One song", "Album, 4 songs"]} value={Number(album)} onPick={(i) => act((x) => { meet(x, mine(x), i ? 4 : 1); })} />
+-      <p className="min-h-11 rounded-2xl bg-panel px-3 py-2 text-sm leading-tight">{seen ? hunch(s, k) : p.hi[k % p.hi.length]}{seen && CONCEPTS[g.era.concept]!.genres.includes(genre) && !g.era.result ? ` It suits ${CONCEPTS[g.era.concept]!.n}.` : ""}</p>
++      <p className="min-h-11 rounded-2xl bg-panel px-3 py-2 text-sm leading-tight">{seen ? hunch(s, k) : PLAYS[k]}{seen && CONCEPTS[g.era.concept]!.genres.includes(genre) && !g.era.result ? ` It suits ${CONCEPTS[g.era.concept]!.n}.` : ""}</p>
+       {album ? (
+--- a/src/ui/Studio.tsx
++++ b/src/ui/Studio.tsx
+@@ -5,3 +5,3 @@ import { play, stop, wake } from "../audio/synth.ts";
+ import { GENRES, PLANS, ROOMS, STATS, TRAITS } from "../game/data.ts";
+-import { big, BRANDS, build, calls, canForm, catalogue, HIT, hitName, SMASH, type Song, line, type Digest, FLOP, front, GOALS, type Group, LINE, MAX_GROUPS, release, roomCost, side, type State, trending, TV, undecided, upkeep, wait, waiting, week, who, won, crew, lookOf } from "../game/engine.ts";
++import { albumName, big, BRANDS, build, calls, canForm, catalogue, HIT, hitName, SMASH, type Song, line, type Digest, FLOP, front, GOALS, type Group, LINE, MAX_GROUPS, release, roomCost, side, type State, trending, TV, undecided, upkeep, wait, waiting, week, who, won, crew, lookOf } from "../game/engine.ts";
+ import { Age, Art, Bar, Btn, cast, Face, Pages, room, Screen, StageName, Tabs, useGame, useKeep, type View } from "./kit.tsx";
+@@ -47,2 +47,3 @@ function advice(s: State): Tip {
+   if (g && wait(s, g) && g.era.done.every(Boolean)) return { t: "Go to next week", d: `${g.name} can release in week ${s.week + wait(s, g)}` };
++  if (g && g.era.done.every(Boolean)) return { t: `Release ${g.era.more ? albumName(g.era) : g.era.song.title}`, d: `${g.name} can go on stage this week`, v: { k: "release", id: g.id } };
+   if (g) return { t: `Get ${g.name} ready`, d: "Song, dance, style, then release", v: { k: "group", id: g.id } };
+@@ -114,3 +115,3 @@ export function Home() {
+       </button>
+-      {other?.v ? <Btn onClick={() => go(other.v!)} className="justify-between! px-4!"><span>{other.t}</span><span className="truncate text-xs font-normal">{other.d}</span></Btn> : null}
++      {other?.v ? <Btn onClick={() => go(other.v!)} className="justify-between! gap-3 px-4!"><span className="text-left">{other.t}</span><span className="truncate text-xs font-normal rail:whitespace-normal rail:text-right">{other.d}</span></Btn> : null}
+       <div className="grid grid-cols-3 gap-1.5">
+--- a/src/ui/Turn.tsx
++++ b/src/ui/Turn.tsx
+@@ -86,3 +86,3 @@ export const Louder = ({ step }: { step: number }) => {
+   const { muted, toggle } = useSound();
+-  return step && muted ? <Btn kind="main" className="absolute! right-2 bottom-17 px-4 whitespace-nowrap shadow-lg" onClick={() => { wake(); toggle(); }}>{step === 1 ? "Turn sound on to hear them" : "Turn sound on"}</Btn> : null;
++  return step && muted ? <Btn kind="main" className="absolute! bottom-17 left-2 px-4 whitespace-nowrap shadow-lg" onClick={() => { wake(); toggle(); }}>{step === 1 ? "Turn sound on to hear them" : "Turn sound on"}</Btn> : null;
+ };
+--- a/src/ui/nav.tsx
++++ b/src/ui/nav.tsx
+@@ -35,3 +35,3 @@ export function Nav({ s, at, deep, onPick }: { s: State; at: number; /** Inside
+   return (
+-    <nav aria-label="Main" className={`${deep ? "hidden tall:grid" : "grid"} shrink-0 grid-cols-4 border-t border-line bg-paper px-1 rail:flex rail:w-16 rail:flex-col rail:justify-center rail:gap-1 rail:border-t-0 rail:border-r rail:px-0.5`}>
++    <nav aria-label="Main" className={`${deep ? "hidden tall:grid" : "grid"} shrink-0 grid-cols-4 border-t border-line bg-paper px-1 rail:flex! rail:w-16 rail:flex-col rail:justify-center rail:gap-1 rail:border-t-0 rail:border-r rail:px-0.5`}>
+       {PARTS.map((p, i) => (
