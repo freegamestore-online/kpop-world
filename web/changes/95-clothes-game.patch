@@ -1,0 +1,171 @@
+--- a/src/game/data.ts
++++ b/src/game/data.ts
+@@ -72,19 +72,19 @@ export type Concept = { n: string; d: string; genres: number[]; feel: Feel; cols
+ export const CONCEPTS: Concept[] = [
+-  { n: "Fresh", d: "School festival, blue skies", genres: [0, 3], feel: "cute", cols: [["#8fd3f4", "#ffffff", "#ffd86b"], ["#a8e6b0", "#fffbe8", "#ff9f8a"]], tops: [0, 1, 5], coats: [0, 5, 2], bottoms: [2, 1], accs: [0, 5, 7] },
+-  { n: "Dark", d: "Midnight city, silver stars", genres: [1, 4], feel: "power", cols: [["#1d1a24", "#6d1430", "#c9c4d4"], ["#24202e", "#3a2f5a", "#d9d4e6"]], tops: [2, 0, 6], coats: [3, 4], bottoms: [0, 4], accs: [6, 7, 0] },
+-  { n: "Retro", d: "Roller discos and cassettes", genres: [2, 3], feel: "cool", cols: [["#ff8a5c", "#2f6f73", "#ffe2a8"], ["#e0517a", "#3b4a8c", "#ffd86b"]], tops: [5, 7, 1], coats: [2, 5], bottoms: [1, 5, 2], accs: [3, 8, 4] },
+-  { n: "Cyber", d: "Neon city in the rain", genres: [1, 2, 3], feel: "power", cols: [["#2b2f4a", "#39e0d0", "#ff4fa0"], ["#e6ecf5", "#5a6cff", "#1b1f33"]], tops: [6, 2, 3], coats: [3, 0], bottoms: [4, 0], accs: [6, 4, 3] },
+-  { n: "Street", d: "Baggy fits and spray paint", genres: [4, 1], feel: "cool", cols: [["#f2b134", "#20242e", "#f5f2ea"], ["#4f9d69", "#2a2a30", "#f3efe4"]], tops: [3, 0, 7], coats: [2, 5, 0], bottoms: [1, 4, 5], accs: [2, 8, 3] },
+-  { n: "Royal", d: "Palace gates and gold braid", genres: [5, 1, 2], feel: "elegant", cols: [["#f4efe2", "#7a1f3d", "#d8b04c"], ["#24386b", "#f2ead6", "#d8b04c"]], tops: [4, 1, 6], coats: [6, 4, 1], bottoms: [3, 0], accs: [9, 7, 0] },
+-  { n: "Summer", d: "Beach party until sunset", genres: [0, 3], feel: "cute", cols: [["#ff7f6b", "#ffe9b8", "#2bb7b3"], ["#ffd24a", "#ffffff", "#ff5f8a"]], tops: [0, 7, 1], coats: [0, 5], bottoms: [1, 2, 5], accs: [8, 4, 2] },
+-  { n: "Dreamy", d: "Clouds, lace and starlight", genres: [5, 0, 2], feel: "elegant", cols: [["#cdb8f2", "#fff5fb", "#8f7ad1"], ["#f7c9d9", "#ffffff", "#b58ad6"]], tops: [4, 2, 6], coats: [0, 4, 1], bottoms: [3, 2], accs: [5, 9, 7] },
++  { n: "Fresh", d: "School festival, blue skies", genres: [0, 3], feel: "cute", cols: [["#8fd3f4", "#ffffff", "#ffd86b"], ["#a8e6b0", "#fffbe8", "#ff9f8a"]], tops: [8, 0, 5], coats: [8, 0, 5], bottoms: [2, 8, 9], accs: [0, 5, 7] },
++  { n: "Dark", d: "Midnight city, silver stars", genres: [1, 4], feel: "power", cols: [["#17151c", "#23212b", "#8d1f3c"], ["#24212c", "#101015", "#cfd3dc"]], tops: [2, 10, 4, 0], coats: [3, 1, 9], bottoms: [0, 4, 7], accs: [7, 0] },
++  { n: "Retro", d: "Roller discos and cassettes", genres: [2, 3], feel: "cool", cols: [["#fff3dc", "#c8452f", "#2f5c66"], ["#ffd86b", "#3b4a8c", "#f4ede0"]], tops: [0, 10, 5], coats: [2, 8, 5], bottoms: [7, 1, 2], accs: [3, 8, 4] },
++  { n: "Cyber", d: "Neon city in the rain", genres: [1, 2, 3], feel: "power", cols: [["#e9edf5", "#1b1e2c", "#36d6c8"], ["#14161f", "#e6ecf5", "#5a6cff"]], tops: [10, 2, 0], coats: [9, 3, 2], bottoms: [4, 0, 7], accs: [4, 3, 0] },
++  { n: "Street", d: "Baggy fits and spray paint", genres: [4, 1], feel: "cool", cols: [["#f5f2ea", "#20242e", "#f2b134"], ["#f3efe4", "#3f7a55", "#2a2a30"]], tops: [0, 7, 9], coats: [2, 5, 8, 9], bottoms: [1, 4, 7, 8], accs: [2, 8, 3] },
++  { n: "Royal", d: "Palace gates and gold braid", genres: [5, 1, 2], feel: "elegant", cols: [["#f6f1e6", "#7a1f3d", "#d8b04c"], ["#f6f1e6", "#24386b", "#d8b04c"]], tops: [4, 8], coats: [6, 7, 1], bottoms: [0, 3, 7, 2], accs: [9, 7, 0] },
++  { n: "Summer", d: "Beach party until sunset", genres: [0, 3], feel: "cute", cols: [["#ffffff", "#ff7f6b", "#ffe9b8"], ["#fff6d8", "#58b7e8", "#ff7f9a"]], tops: [0, 7, 10], coats: [0, 5, 8], bottoms: [8, 6, 2], accs: [8, 4, 2] },
++  { n: "Dreamy", d: "Clouds, lace and starlight", genres: [5, 0, 2], feel: "elegant", cols: [["#fff5fb", "#cdb8f2", "#f3e8ff"], ["#ffffff", "#f7c9d9", "#cfe3f7"]], tops: [4, 1, 2], coats: [7, 0, 1], bottoms: [9, 3, 2], accs: [5, 9, 7] },
+   // New ones only go at the end: a saved group remembers its concept by number
+-  { n: "Bold", d: "Big colours, bigger steps", genres: [1, 3, 4], feel: "power", cols: [["#d81e3a", "#17151c", "#ffd23f"], ["#ff4d1c", "#ffffff", "#17151c"]], tops: [3, 0, 6], coats: [3, 2, 6], bottoms: [4, 0, 5], accs: [2, 7, 6] },
+-  { n: "Monster", d: "Playful beasts, giant moon", genres: [1, 4], feel: "power", cols: [["#2e1f4a", "#7be03c", "#ff5fa8"], ["#1f3b36", "#ff7a2f", "#d8c7ff"]], tops: [3, 2, 0], coats: [3, 4, 2], bottoms: [4, 0, 1], accs: [8, 3, 6] },
+-  { n: "Soft light", d: "Morning sun, thin curtains", genres: [5, 0], feel: "elegant", cols: [["#fdf3e7", "#cfe3f7", "#f6c9b8"], ["#e4efd6", "#ffffff", "#b9cc92"]], tops: [4, 1, 2, 5], coats: [0, 4, 1], bottoms: [3, 2, 0], accs: [5, 0, 7] },
+-  { n: "Sea breeze", d: "An empty beach, warm wind", genres: [0, 5, 3], feel: "elegant", cols: [["#bfe6ea", "#ffffff", "#e8c48c"], ["#f7f0df", "#7cc4c9", "#ff9f7a"]], tops: [1, 4, 0], coats: [0, 5], bottoms: [3, 6, 1], accs: [8, 0, 7] },
+-  { n: "Match day", d: "Full stands, last minute", genres: [3, 0, 4], feel: "cool", cols: [["#1d4ed8", "#ffffff", "#ffce1f"], ["#d7263d", "#ffffff", "#1b1f33"]], tops: [7, 0, 3], coats: [2, 0], bottoms: [5, 6, 2], accs: [2, 0, 3] },
+-  { n: "Snow day", d: "Warm coats, quiet streets", genres: [5, 2], feel: "elegant", cols: [["#eaf2ff", "#9db7e0", "#c2324a"], ["#f5efe6", "#2f5d50", "#d9a441"]], tops: [2, 5, 3], coats: [4, 0, 1], bottoms: [0, 3, 1], accs: [1, 7, 0] },
+-  { n: "Star travel", d: "Silver suits, far planets", genres: [2, 3, 1], feel: "cool", cols: [["#dfe6f5", "#6a4df5", "#9ff0e0"], ["#151a3a", "#c7d2ff", "#ff8bd0"]], tops: [6, 2, 7], coats: [6, 0, 3], bottoms: [0, 5, 4], accs: [6, 3, 4] },
+-  { n: "Storybook", d: "A map and a talking fox", genres: [0, 5, 2], feel: "cute", cols: [["#b5523b", "#f6e3c0", "#3f6b4c"], ["#6b4fa0", "#f7e9c9", "#e08aa6"]], tops: [5, 4, 1], coats: [1, 4, 6], bottoms: [2, 3, 0], accs: [1, 5, 9] },
++  { n: "Bold", d: "Big colours, bigger steps", genres: [1, 3, 4], feel: "power", cols: [["#17151c", "#d81e3a", "#17151c"], ["#ffffff", "#e8431c", "#1b1920"]], tops: [10, 0, 4], coats: [2, 3, 6], bottoms: [4, 7, 0], accs: [2, 7, 0] },
++  { n: "Monster", d: "Playful beasts, giant moon", genres: [1, 4], feel: "power", cols: [["#1b1722", "#2e1f4a", "#8fd84a"], ["#efe9ff", "#1f3b36", "#ff7a2f"]], tops: [2, 9, 10], coats: [3, 9, 2], bottoms: [4, 1, 7], accs: [8, 3, 0] },
++  { n: "Soft light", d: "Morning sun, thin curtains", genres: [5, 0], feel: "elegant", cols: [["#fdf3e7", "#cfe3f7", "#ffffff"], ["#ffffff", "#dfeccd", "#f3efe4"]], tops: [4, 2, 1, 5], coats: [0, 1, 7], bottoms: [9, 7, 2], accs: [5, 0, 7] },
++  { n: "Sea breeze", d: "An empty beach, warm wind", genres: [0, 5, 3], feel: "elegant", cols: [["#ffffff", "#bfe6ea", "#f0dcb8"], ["#f7f0df", "#5fb4bd", "#ffffff"]], tops: [4, 0, 1], coats: [0, 5], bottoms: [7, 6, 3], accs: [8, 0, 7] },
++  { n: "Match day", d: "Full stands, last minute", genres: [3, 0, 4], feel: "cool", cols: [["#ffffff", "#1d4ed8", "#ffce1f"], ["#ffffff", "#d7263d", "#1b1f33"]], tops: [7, 10, 9], coats: [8, 2, 0], bottoms: [5, 6, 2], accs: [2, 0, 3] },
++  { n: "Snow day", d: "Warm coats, quiet streets", genres: [5, 2], feel: "elegant", cols: [["#f4f7ff", "#9db7e0", "#5b6f9c"], ["#f5efe6", "#2f5d50", "#d9c39a"]], tops: [2, 5, 9], coats: [4, 7, 1], bottoms: [0, 7, 2], accs: [1, 7, 0] },
++  { n: "Star travel", d: "Silver suits, far planets", genres: [2, 3, 1], feel: "cool", cols: [["#dfe6f5", "#5a45d6", "#1c1a33"], ["#151a3a", "#c7d2ff", "#151a3a"]], tops: [2, 10, 6], coats: [2, 6, 9], bottoms: [0, 5, 7], accs: [3, 4, 7] },
++  { n: "Storybook", d: "A map and a talking fox", genres: [0, 5, 2], feel: "cute", cols: [["#fbf0d8", "#b5523b", "#3f6b4c"], ["#fbf0d8", "#6b4fa0", "#e08aa6"]], tops: [5, 8, 1], coats: [7, 1, 4], bottoms: [2, 9, 7], accs: [1, 5, 9] },
+ ];
+@@ -94,7 +94,7 @@ export const TASTES: Taste[] = [
+   { n: "Matching", d: "One outfit for all, with small changes", together: true, tops: [], coats: [], bottoms: [], shoes: [], accs: [], pats: [0] },
+-  { n: "All different", d: "The same colours, but nobody dressed alike", tops: [], coats: [], bottoms: [], shoes: [], accs: [], pats: [0, 0, 1, 2, 4, 7] },
+-  { n: "Relaxed", d: "Loose tees, hoodies and jeans", tops: [0, 3, 5], coats: [0, 5, 2], bottoms: [1, 4, 6], shoes: [0, 1], accs: [2, 8, 0], pats: [0, 0, 1, 8] },
+-  { n: "Smart", d: "Shirts, blazers and polished shoes", tops: [1, 2, 4], coats: [1, 6, 4], bottoms: [0, 3, 2], shoes: [2, 3], accs: [1, 7, 0], pats: [0, 0, 2] },
+-  { n: "Sparkly", d: "Sequins and glitter for the big stage", tops: [6, 2, 4], coats: [0, 6], bottoms: [0, 3, 2], shoes: [3, 4], accs: [7, 9, 0], pats: [6, 4, 0] },
+-  { n: "Sporty", d: "Jerseys, track trousers and sneakers", tops: [7, 0, 3], coats: [2, 0], bottoms: [5, 6, 4], shoes: [0], accs: [2, 3, 0], pats: [0, 0, 1] },
++  { n: "All different", d: "The same colours, but nobody dressed alike", tops: [], coats: [], bottoms: [], shoes: [], accs: [], pats: [0, 0, 1, 2] },
++  { n: "Relaxed", d: "Loose tees, hoodies and jeans", tops: [0, 9, 7], coats: [0, 5, 2], bottoms: [1, 4, 6, 8], shoes: [0, 1], accs: [2, 8, 0], pats: [0, 0, 1] },
++  { n: "Smart", d: "Shirts, blazers and polished shoes", tops: [8, 2, 4], coats: [1, 6, 7], bottoms: [0, 7, 2], shoes: [2, 1], accs: [1, 7, 0], pats: [0, 0, 2] },
++  { n: "Sparkly", d: "Sequins and glitter for the big stage", tops: [6, 4], coats: [6, 7, 0], bottoms: [0, 3, 9], shoes: [2, 4], accs: [7, 9, 0], pats: [0] },
++  { n: "Sporty", d: "Jerseys, track trousers and sneakers", tops: [7, 10, 9], coats: [8, 0], bottoms: [5, 6, 4], shoes: [0], accs: [2, 3, 0], pats: [0] },
+ ];
+--- a/src/game/score.ts
++++ b/src/game/score.ts
+@@ -1,2 +1,2 @@
+-import { type Fit, PATS, SHOES } from "../art/look.ts";
++import { type Fit, SKIRTS } from "../art/look.ts";
+ import { FORMS, MOVES } from "../art/pose.ts";
+@@ -160,8 +160,10 @@ export function danceScore(moves: number[], form: number, concept: number, song:
+ // ---------- styling ----------
++/** Polished shoes with shirts and folds, sneakers and boots with the rest. */
++const shoesFor = (s: { r: number }, top: number, bottom: number) => (bottom === 5 || top === 7 || top === 9 ? 0 : top === 8 || top === 4 || SKIRTS.includes(bottom) ? pick(s, [2, 2, 1]) : pick(s, [0, 1, 1, 0, 2]));
+ export function dress(s: { r: number }, i: Idol, concept: number, cols = pick(s, CONCEPTS[concept]!.cols), recolour = true): Fit {
+   const c = CONCEPTS[concept]!;
+-  const flip = rnd(s) < 0.35;
++  const flip = rnd(s) < 0.2;
+   let bottom = pick(s, c.bottoms);
+-  if (i.man && (bottom === 2 || bottom === 3)) bottom = pick(s, [0, 1]);
+-  const top = i.man && pick(s, c.tops) === 4 ? 1 : pick(s, c.tops);
++  if (i.man && SKIRTS.includes(bottom)) bottom = pick(s, [0, 7]);
++  const top = pick(s, c.tops);
+   const hair = rnd(s) < 0.6 ? i.look.hair : pick(s, hairFor(i.man));
+@@ -171,4 +173,4 @@ export function dress(s: { r: number }, i: Idol, concept: number, cols = pick(s,
+     hair, hairC: recolour && rnd(s) < 0.45 ? pick(s, HAIR_COLOURS) : i.fit.hairC, tipC: rnd(s) < 0.15 ? cols[2] : "", lip: i.man ? "#c98078" : pick(s, LIPS), shadow: i.man ? "" : pick(s, SHADOWS), gem: !i.man && rnd(s) < 0.2 ? int(s, 1, 3) : 0,
+-    top: i.man && top === 4 ? 1 : top, coat: pick(s, c.coats), bottom, shoes: int(s, 0, SHOES.length - 1), acc,
+-    c1: flip ? cols[1] : cols[0], c2: flip ? cols[0] : cols[1], c3: pick(s, [cols[1], cols[2], "#23232c"]), pat: rnd(s) < 0.6 ? 0 : int(s, 1, PATS.length - 1),
++    top: i.man && top === 1 ? 8 : top, coat: pick(s, c.coats), bottom, shoes: shoesFor(s, top, bottom), acc,
++    c1: flip ? cols[1] : cols[0], c2: flip ? cols[0] : cols[1], c3: pick(s, [cols[2], cols[2], "#23232c"]), pat: rnd(s) < 0.7 ? 0 : int(s, 1, 2),
+   };
+@@ -184,3 +186,3 @@ export function styled(seed: number, m: Idol[], now: Record<number, Fit>, w: Wis
+   const mix = (a: number[], b: number[]) => { const both = a.filter((v) => b.includes(v)); return !b.length ? pick(s, a) : both.length && rnd(s) < 0.75 ? pick(s, both) : pick(s, rnd(s) < 0.6 ? a : b); };
+-  const set = () => ({ top: mix(c.tops, t.tops), coat: mix(c.coats, t.coats), bottom: mix(c.bottoms, t.bottoms), shoes: t.shoes.length ? pick(s, t.shoes) : int(s, 0, SHOES.length - 1), flip: rnd(s) < 0.35 });
++  const set = () => ({ top: mix(c.tops, t.tops), coat: mix(c.coats, t.coats), bottom: mix(c.bottoms, t.bottoms), shoes: t.shoes.length ? pick(s, t.shoes) : -1 });
+   const one = set();
+@@ -190,3 +192,4 @@ export function styled(seed: number, m: Idol[], now: Record<number, Fit>, w: Wis
+     const base = { ...dress(s, i, w.concept, cols, w.dye), ...(w.dye ? {} : { hair: (now[i.id] ?? i.fit).hair, hairC: (now[i.id] ?? i.fit).hairC, tipC: (now[i.id] ?? i.fit).tipC }) };
+-    let o = t.together ? { ...one, bottom: rnd(s) < 0.75 ? one.bottom : pick(s, c.bottoms) } : set();
++    // One outfit for all still changes a little: a few leave the jacket off, a few wear another cut below
++    let o = t.together ? { ...one, coat: rnd(s) < 0.75 ? one.coat : 0, bottom: rnd(s) < 0.6 ? one.bottom : pick(s, c.bottoms) } : set();
+     for (let k = 0; k < 6 && !t.together && seen.has(`${o.top}${o.coat}${o.bottom}`); k++) o = set();
+@@ -196,4 +199,5 @@ export function styled(seed: number, m: Idol[], now: Record<number, Fit>, w: Wis
+     out[i.id] = {
+-      ...base, top: i.man && o.top === 4 ? 1 : o.top, coat: o.coat, bottom: i.man && (o.bottom === 2 || o.bottom === 3) ? 0 : o.bottom, shoes: o.shoes, acc,
+-      c1: o.flip ? cols[1] : cols[0], c2: o.flip ? cols[0] : cols[1], c3: t.together ? (o.flip ? cols[0] : cols[1]) : pick(s, [cols[1], cols[2], "#23232c"]), pat: pick(s, t.pats),
++      ...base, top: i.man && o.top === 1 ? 8 : o.top, coat: o.coat, bottom: i.man && SKIRTS.includes(o.bottom) ? (rnd(s) < 0.5 ? 0 : 7) : o.bottom, shoes: o.shoes < 0 ? shoesFor(s, o.top, o.bottom) : o.shoes, acc,
++      // The set belongs together: the same light top, the same jacket colour, and one accent that keeps coming back
++      c1: cols[0], c2: cols[1], c3: t.together ? cols[2] : pick(s, [cols[2], cols[2], cols[1]]), pat: pick(s, t.pats.length ? t.pats : [0]),
+     };
+--- a/src/game/time.ts
++++ b/src/game/time.ts
+@@ -24,3 +24,3 @@ export function spend(s: State, days: number): Idol[] {
+     const n = Math.floor((s.day! - born(i)) / YEAR) - Math.floor((from - born(i)) / YEAR);
+-    for (let k = 0; k < n; k++) if (++i.age <= 18) i.look.tall += 0.009;
++    for (let k = 0; k < n; k++) if (++i.age <= 18) i.look.tall += i.age <= 16 ? 0.018 : 0.01;
+     return n > 0;
+--- a/src/ui/Clips.tsx
++++ b/src/ui/Clips.tsx
+@@ -2,2 +2,3 @@ import { useEffect, useMemo, useRef, useState } from "react";
+ import { type Film, film, likes } from "../art/clip.ts";
++import { dressed } from "../art/practice.ts";
+ import { lines } from "../art/troupe.ts";
+@@ -23,3 +24,3 @@ function Video({ g, m, c, song, burst }: { g: Group; m: Crew; c: Pick<Clip, "kin
+     // A diary is filmed in everyday clothes
+-    const people = cast(front(m, g.leader), c.kind === 5 ? undefined : era.fits);
++    const people = c.kind === 5 ? cast(front(m, g.leader)).map(dressed) : cast(front(m, g.leader), era.fits);
+     return { kind: c.kind, cast: people, star: who.id, moves: era.moves, form: era.form, concept: era.concept, cols: CONCEPTS[era.concept]!.cols[0]!, lines: solo ? [] : lines(own.parts, sections(false), people.length), c1: g.c1, c2: g.c2 };
+--- a/src/ui/Group.tsx
++++ b/src/ui/Group.tsx
+@@ -3,2 +3,3 @@ import { light } from "../art/kit.ts";
+ import { logo } from "../art/goods.ts";
++import { onStage } from "../art/look.ts";
+ import { lineup, portrait } from "../art/stage.ts";
+@@ -74,3 +75,3 @@ export function Members({ id }: { id: number }) {
+       right={g.leader === i.id ? null : <Btn kind="line" onClick={() => act((d) => { d.groups.find((q) => q.id === id)!.leader = i.id; })}>Make leader</Btn>}
+-      art={<Art label={i.n} draw={(x, w, h, dpr) => { room(x, w, h, g.c1, light(g.c2, 0.5)); portrait(x, { id: i.id, look: i.look, fit: g.era.fits[i.id] ?? i.fit }, w, h, dpr, "smile", 0.95); }} />}
++      art={<Art label={i.n} draw={(x, w, h, dpr) => { room(x, w, h, g.c1, light(g.c2, 0.5)); portrait(x, { id: i.id, look: i.look, fit: onStage(g.era.fits[i.id] ?? i.fit) }, w, h, dpr, "smile", 0.95); }} />}
+     >
+--- a/src/ui/Make.tsx
++++ b/src/ui/Make.tsx
+@@ -1,3 +1,3 @@
+ import { useEffect, useRef, useState } from "react";
+-import { ACCS, BOTTOMS, COATS, type Fit, PATS, SHOES, TOPS } from "../art/look.ts";
++import { ACCS, BOTTOMS, COATS, type Fit, onStage, PATS, SHOES, SKIRTS, TOPS } from "../art/look.ts";
+ import { HAIRS } from "../art/look.ts";
+@@ -210,3 +210,5 @@ export function StyleRoom({ id, who: first }: { id: number; who?: number }) {
+   const zoom = cat < 2 || cat === 6;
+-  const me: Dancer = { id: i.id, look: i.look, fit: f };
++  // Skirts are not on the boys' rail
++  const on = (k: number) => { let v = step(f[key] as number, k, list.length); while (i.man && cat === 4 && SKIRTS.includes(v)) v = step(v, k, list.length); return v; };
++  const me: Dancer = { id: i.id, look: i.look, fit: onStage(f) };
+   return (
+@@ -243,3 +245,3 @@ export function StyleRoom({ id, who: first }: { id: number; who?: number }) {
+       </div>
+-      <Pick label={CATS[cat]!} value={list[f[key]]} note={!suits ? "Suits every era" : suits.includes(f[key]) ? `Suits the ${c.n} era` : `Not a ${c.n} piece`} onStep={(k) => wear({ [key]: cat ? step(f[key], k, list.length) : styles[step(Math.max(0, styles.indexOf(f.hair)), k, styles.length)] })} />
++      <Pick label={CATS[cat]!} value={list[f[key]]} note={!suits ? "Suits every era" : suits.includes(f[key]) ? `Suits the ${c.n} era` : `Not a ${c.n} piece`} onStep={(k) => wear({ [key]: cat ? on(k) : styles[step(Math.max(0, styles.indexOf(f.hair)), k, styles.length)] })} />
+       {cat === 0 ? <Dots label="Hair colour" list={HAIR_COLOURS.slice(0, 14)} value={f.hairC} onPick={(hairC) => wear({ hairC })} /> : cat === 1 ? (
+@@ -250,3 +252,3 @@ export function StyleRoom({ id, who: first }: { id: number; who?: number }) {
+           <Colour label="Second" value={f.c2} onPick={(c2) => wear({ c2 })} />
+-          <Colour label="Bottom" value={f.c3} onPick={(c3) => wear({ c3 })} />
++          <Colour label="Bottom" value={f.c3} onPick={(c3) => wear({ c3, mine: 1 })} />
+         </div>
+@@ -254,3 +256,3 @@ export function StyleRoom({ id, who: first }: { id: number; who?: number }) {
+       <div className="grid grid-cols-3 gap-1">
+-        {cat === 0 ? <Btn kind="line" onClick={() => wear({ tipC: f.tipC ? "" : g.c2 })}>{f.tipC ? "Plain ends" : "Colour the ends"}</Btn> : <Btn kind="line" onClick={() => set((e) => { for (const o of m) e.fits[o.id] = { ...e.fits[o.id]!, c1: f.c1, c2: f.c2, c3: f.c3 }; })}>Colours to all</Btn>}
++        {cat === 0 ? <Btn kind="line" onClick={() => wear({ tipC: f.tipC ? "" : g.c2 })}>{f.tipC ? "Plain ends" : "Colour the ends"}</Btn> : <Btn kind="line" onClick={() => set((e) => { for (const o of m) e.fits[o.id] = { ...e.fits[o.id]!, c1: f.c1, c2: f.c2, c3: f.c3, mine: f.mine }; })}>Colours to all</Btn>}
+         <Btn kind="line" onClick={() => set((e, d) => { e.fits[i.id] = dress(d, i, e.concept); })}>Surprise me</Btn>
+@@ -265,3 +267,3 @@ export const Row = ({ m, fits, value, onPick }: { m: Idol[]; fits: Era["fits"];
+       <button key={i.id} type="button" aria-pressed={value === i.id} onClick={() => onPick(i.id)} className={`flex h-16 flex-col overflow-hidden rounded-lg bg-panel ${value === i.id ? "ring-3 ring-accent" : ""} side:h-12`}>
+-        <Face d={{ id: i.id, look: i.look, fit: fits[i.id] ?? i.fit }} className="min-h-0 w-full flex-1" />
++        <Face d={{ id: i.id, look: i.look, fit: onStage(fits[i.id] ?? i.fit) }} className="min-h-0 w-full flex-1" />
+         <span className="w-full truncate text-center text-[11px] font-bold">{i.n}</span>
+--- a/src/ui/kit.tsx
++++ b/src/ui/kit.tsx
+@@ -6,3 +6,3 @@ import { onCast } from "../art/cast.ts";
+ import { type Dancer, portrait } from "../art/stage.ts";
+-import type { Mood } from "../art/look.ts";
++import { type Mood, onStage } from "../art/look.ts";
+ import { type C2, lin } from "../art/kit.ts";
+@@ -71,3 +71,3 @@ export function Art({ draw, live = false, className = "", label, on }: { draw: D
+ }
+-export const cast = (m: Idol[], fits?: Record<number, Idol["fit"]>): Dancer[] => m.map((i) => ({ id: i.id, look: i.look, fit: fits?.[i.id] ?? i.fit }));
++export const cast = (m: Idol[], fits?: Record<number, Idol["fit"]>): Dancer[] => m.map((i) => ({ id: i.id, look: i.look, fit: fits?.[i.id] ? onStage(fits[i.id]!) : i.fit }));
