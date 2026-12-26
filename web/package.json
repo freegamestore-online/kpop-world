@@ -8,7 +8,7 @@
     "icons": "node scripts/make-icons.mjs",
     "cast": "node scripts/make-cast.mjs",
     "voices": "node scripts/make-voices.mjs",
-    "build": "node scripts/bring.mjs && node scripts/make-icons.mjs && node scripts/make-cast.mjs && node scripts/make-voices.mjs && node scripts/check-styling.mjs && vite build",
+    "build": "node scripts/bring.mjs && node scripts/make-icons.mjs && node scripts/make-cast.mjs && node scripts/make-voices.mjs && node scripts/voices.mjs && node scripts/check-styling.mjs && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b",
