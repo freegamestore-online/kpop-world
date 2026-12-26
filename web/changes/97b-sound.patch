@@ -1,0 +1,257 @@
+--- a/src/audio/synth.ts
++++ b/src/audio/synth.ts
+@@ -2,16 +2,23 @@ import { GENRES } from "../game/data.ts";
+ import type { Song } from "../game/engine.ts";
++import { TRACKS } from "../game/tracks.ts";
++import { singLine, tape, taped } from "./record.ts";
+ import { RATE as VOICE_RATE } from "./voice.ts";
+ 
+-/** All music in the game is made here from the player's own tunes and beats. Nothing is recorded. */
++/** All music in the game is made here: drums, bass, chords and tunes. The voices of the producers' songs come from record.ts. */
+ export type Kind = "intro" | "verse" | "chorus" | "rap" | "end";
+-export type What = boolean | Kind | "team";
+-export type Section = { kind: Kind; from: number; bars: number };
+-const LONG: [Kind, number][] = [["intro", 2], ["verse", 4], ["chorus", 4], ["rap", 4], ["chorus", 4], ["end", 1]];
+-const TEAM: [Kind, number][] = [["intro", 2], ["verse", 4], ["chorus", 4], ["chorus", 4], ["end", 1]];
+-const SHORT: [Kind, number][] = [["verse", 4], ["chorus", 4], ["end", 1]];
++/** "full" is a whole song by the producers, "demo" is how they play it to you. */
++export type What = boolean | Kind | "team" | "full" | "demo";
++export type Section = { kind: Kind; from: number; bars: number; /** Where this part starts in the producers' song, in bars. */ src: number };
++type Plan = [kind: Kind, bars: number, src: number][];
++const LONG: Plan = [["intro", 2, -1], ["verse", 4, 0], ["chorus", 4, 12], ["rap", 4, 20], ["chorus", 4, 16], ["end", 1, -1]];
++const TEAM: Plan = [["intro", 2, -1], ["verse", 4, 0], ["chorus", 4, 12], ["chorus", 4, 16], ["end", 1, -1]];
++const SHORT: Plan = [["verse", 4, 8], ["chorus", 4, 12], ["end", 1, -1]];
++const FULL: Plan = [["intro", 2, -1], ["verse", 8, 0], ["verse", 4, 8], ["chorus", 8, 12], ["rap", 4, 20], ["chorus", 8, 12], ["end", 1, -1]];
++const DEMO: Plan = [["verse", 8, 0], ["verse", 4, 8], ["chorus", 8, 12], ["end", 1, -1]];
++const SRC = { intro: -1, verse: 0, chorus: 12, rap: 20, end: -1 };
+ export function sections(full: What): Section[] {
+   let from = 0;
+-  const list: [Kind, number][] = full === "team" ? TEAM : typeof full === "string" ? [[full, 4]] : full ? LONG : SHORT;
+-  return list.map(([kind, bars]) => {
+-    const s = { kind, from, bars };
++  const list: Plan = full === "team" ? TEAM : full === "full" ? FULL : full === "demo" ? DEMO : typeof full === "string" ? [[full, 4, SRC[full]]] : full ? LONG : SHORT;
++  return list.map(([kind, bars, src]) => {
++    const s = { kind, from, bars, src };
+     from += bars * 4;
+@@ -20,2 +27,4 @@ export function sections(full: What): Section[] {
+ }
++/** Which line of the producers' song is sung at this beat: twelve lines of two bars each. */
++export const lineAt = (s: Section, beat: number) => (s.src < 0 ? -1 : s.src / 2 + Math.floor((beat - s.from) / 8));
+ export type Player = { beat: () => number; stop: () => void; length: number; at: (beat: number) => Section };
+@@ -23,3 +32,3 @@ export type Player = { beat: () => number; stop: () => void; length: number; at:
+ export type Sung = { key: number; voice?: Float32Array<ArrayBuffer>; notes: [number, number, number][] };
+-type Opt = { muted: boolean; what: What; low?: boolean; loop?: boolean; sung?: Sung };
++type Opt = { muted: boolean; what: What; low?: boolean; loop?: boolean; sung?: Sung; /** Who sings from this beat on: a number that picks one of the voices. */ who?: (beat: number) => number };
+ 
+@@ -102,2 +111,43 @@ function lead(c: AudioContext, t: number, midi: number, len: number, peak: numbe
+ 
++/** The drums of the producers' songs: a pattern for each style, lighter in the verse, with a fill before every new part. */
++const KIT: [kick: number[], snare: number[], hat: number][] = [
++  [[0, 4, 8, 12], [4, 12], 2], [[0, 6, 10], [8], 1], [[0, 8, 10], [4, 12], 2], [[0, 4, 8, 12], [4, 12], 4], [[0, 7, 10], [4, 12], 2], [[0, 8], [4, 12], 4],
++];
++function kit(c: AudioContext, genre: number, s: Section, bar: number, st: number, t: number, build: boolean) {
++  const [kick, snare, hat] = KIT[genre]!;
++  const full = s.kind === "chorus";
++  const quiet = genre === 5 && !full;
++  const last = bar === s.bars - 1;
++  if (full && bar === 0 && st === 0) noise(c, t, 1.1, "highpass", 5200, 0.16);
++  if (build) {
++    // It builds up to the chorus: claps come closer together, then a short silence
++    if (last && st >= 14) return;
++    if (st % (bar >= s.bars - 1 ? 2 : bar >= s.bars - 2 ? 4 : 8) === (bar >= s.bars - 2 ? 0 : 4)) drum(c, 3, t, genre);
++    if (bar < 2 && kick.includes(st)) drum(c, 0, t, genre);
++    return;
++  }
++  if (s.kind !== "intro" && kick.includes(st) && !(quiet && st)) drum(c, 0, t, genre);
++  if (s.kind !== "intro" && !quiet && snare.includes(st)) { drum(c, 1, t, genre); if (full) drum(c, 3, t, genre); }
++  if (genre === 3 ? st % 4 === 2 : st % (full || genre === 1 ? hat : Math.max(2, hat)) === 0) drum(c, 2, t, genre);
++  if (genre === 1 && bar % 2 && st >= 12) drum(c, 2, t + 0.045, genre);
++  if (last && s.kind !== "intro" && !quiet && st >= 13) drum(c, 1, t, genre);
++}
++/** Air that rushes up into the chorus. */
++function rise(c: AudioContext, t: number, len: number) {
++  const n = c.createBufferSource();
++  n.buffer = hiss;
++  n.loop = true;
++  const q = c.createBiquadFilter();
++  q.type = "bandpass";
++  q.frequency.setValueAtTime(500, t);
++  q.frequency.exponentialRampToValueAtTime(7000, t + len);
++  const g = c.createGain();
++  g.gain.setValueAtTime(0.0001, t);
++  g.gain.exponentialRampToValueAtTime(0.12, t + len * 0.95);
++  g.gain.linearRampToValueAtTime(0.0001, t + len);
++  n.connect(q).connect(g).connect(bus);
++  n.start(t);
++  n.stop(t + len);
++}
++
+ let room: AudioBuffer | undefined;
+@@ -126,2 +176,4 @@ export function play(song: Song, o: Opt): Player {
+   const g = GENRES[song.genre]!;
++  const track = o.sung || song.track === undefined ? undefined : TRACKS[song.track];
++  const boys = song.low ?? !!o.low;
+   const list = sections(o.what);
+@@ -134,3 +186,3 @@ export function play(song: Song, o: Opt): Player {
+   const p0 = performance.now() / 1000 + 0.12;
+-  const key = o.sung?.key ?? 57 + ([...song.title].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 6);
++  const key = o.sung?.key ?? (track ? 55 + ((track.k + (boys ? -7 : 0) - 55 + 48) % 12) : 57 + ([...song.title].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 6));
+   const at = (b: number) => list.filter((s) => b >= s.from).at(-1) ?? list[0]!;
+@@ -138,2 +190,25 @@ export function play(song: Song, o: Opt): Player {
+   let timer = 0;
++  // The voices, once they are loaded. Until then a soft lead plays the tune.
++  let voices = c && track ? taped(song.track!, boys) : undefined;
++  const singing = new Set<AudioBufferSourceNode>();
++  let hall: GainNode | undefined;
++  const voice = (line: number, chorus: boolean, beat: number, t: number, late = 0) => {
++    if (!hall) {
++      hall = c!.createGain();
++      hall.gain.value = 1.5;
++      const wet = c!.createGain();
++      wet.gain.value = 0.2;
++      const con = c!.createConvolver();
++      con.buffer = air(c!);
++      hall.connect(bus);
++      hall.connect(con).connect(wet).connect(bus);
++    }
++    const lead = o.who?.(beat) ?? Math.floor(line / 2);
++    const parts = chorus ? [[lead, 0.8, 0], [lead + 1, 0.36, -0.55], [lead + 2, 0.36, 0.55]] : [[lead, 0.95, 0]];
++    for (const [v, peak, pan] of parts) {
++      const n = singLine(c!, voices!, line, v!, t, peak!, pan!, hall, late);
++      singing.add(n);
++      n.onended = () => singing.delete(n);
++    }
++  };
+   const one = (k: number) => {
+@@ -147,4 +222,5 @@ export function play(song: Song, o: Opt): Player {
+     const bar = Math.floor(local / 16);
+-    const chord = g.chords[bar % 4]!;
+     const full = s.kind === "chorus";
++    const build = !!track && s.src === 8;
++    const chord = (track ? (full ? track.c : track.v) : g.chords)[bar % 4]!;
+     if (s.kind === "end") {
+@@ -154,3 +230,4 @@ export function play(song: Song, o: Opt): Player {
+       }
+-    } else song.beat.forEach((row, r) => {
++    } else if (track) kit(c2, song.genre, s, bar, st, t, build);
++    else song.beat.forEach((row, r) => {
+       if (!row[st] || (s.kind === "intro" && r !== 2) || (s.kind === "verse" && r === 3)) return;
+@@ -172,3 +249,20 @@ export function play(song: Song, o: Opt): Player {
+     if (full && song.genre !== 5 && st % 4 === 2) osc(c2, "square", hz(fifth + 12), t, 0.09, env(c2, t, 0.022, 0.003, 0.09));
+-    if (local % 2 === 0 && !o.sung && (s.kind === "verse" || full)) {
++    if (track && s.src >= 0) {
++      // Fuller backing: a high line that moves through the chord, and a warm pad under the chorus
++      const up = [root, third, fifth, root + 12];
++      if ((full || build) && song.genre !== 5 && song.genre !== 4 ? st % 2 === 0 : st % 4 === 0) osc(c2, song.genre === 2 ? "square" : "triangle", hz(up[[0, 2, 1, 3, 2, 1, 3, 2][(st / 2) % 8]!]! + 12), t, 0.16, env(c2, t, (song.genre === 2 ? 0.018 : 0.04) * (full ? 1.3 : 0.8), 0.004, 0.18));
++      if (full && st === 0) for (const m of [root + 12, fifth]) osc(c2, "sine", hz(m), t, spb * 3.8, env(c2, t, 0.05, 0.12, spb * 3.7));
++      if (build && st === 0 && bar === s.bars - 1) rise(c2, t, spb * 4);
++      const line = local % 32 === 0 ? lineAt(s, b) : -1;
++      if (line >= 0 && voices) voice(line, full, b, t);
++      else if (line >= 0) {
++        let at16 = 0;
++        for (const q of track.l[line]![1].split(" ")) {
++          const [m, len] = q.split("/");
++          if (m !== "r") lead(c2, t + at16 * step, key + Number(m) + 12, Number(len) * step * 0.94, full ? 0.26 : 0.22);
++          at16 += Number(len);
++        }
++      }
++    }
++    if (local % 2 === 0 && !o.sung && !track && (s.kind === "verse" || full)) {
+       const line = full ? song.chorus : song.verse;
+@@ -187,6 +281,6 @@ export function play(song: Song, o: Opt): Player {
+     }
+-    if (s.kind === "rap" && [1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 1, 1, 0][(st + bar * 3) % 16]) lead(c2, t, key - (o.low ? 7 : -3) + (st % 4 === 0 ? 3 : (st * 5) % 3), step * 0.9, 0.26, true);
++    if (s.kind === "rap" && !track && [1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 1, 1, 0][(st + bar * 3) % 16]) lead(c2, t, key - (o.low ? 7 : -3) + (st % 4 === 0 ? 3 : (st * 5) % 3), step * 0.9, 0.26, true);
+   };
+   const ahead = () => {
+-    const ct = c!.currentTime + 0.35;
++    const ct = c!.currentTime + (track ? 0.6 : 0.35);
+     while (t0 + n * step < ct) {
+@@ -218,2 +312,4 @@ export function play(song: Song, o: Opt): Player {
+   }
++  // Voices that arrive late join at the next line
++  if (c && track && !voices) void tape(c, song.track!, boys).then((v) => { if (now === me) voices = v; });
+   const me: Player = {
+@@ -228,2 +324,3 @@ export function play(song: Song, o: Opt): Player {
+         singer?.stop(c.currentTime + 0.2);
++        for (const v of singing) v.stop(c.currentTime + 0.2);
+         bus.gain.cancelScheduledValues(c.currentTime);
+@@ -245 +342,6 @@ export function tap(row: number, kind: "note" | "drum", genre: number, muted: bo
+ }
++/** Load the voices of a song ahead of time. Gives false when there are none, so the tune plays on a lead instead. */
++export async function voiced(song: Song, low: boolean): Promise<boolean> {
++  const c = song.track === undefined ? undefined : wake();
++  return !!c && !!(await tape(c, song.track!, song.low ?? low));
++}
+--- a/src/ui/Cast.tsx
++++ b/src/ui/Cast.tsx
+@@ -6,3 +6,4 @@ import { lines, SLIPS, slips } from "../art/troupe.ts";
+ import { singer } from "../audio/sing.ts";
+-import { type Player, play, sections, stop, type Sung } from "../audio/synth.ts";
++import { type Player, play, lineAt, sections, stop, type Sung, voiced, type What } from "../audio/synth.ts";
++import { TRACKS } from "../game/tracks.ts";
+ import { shares, sing, spot, stageLines, tune, words as sungWords } from "../audio/team.ts";
+@@ -21,2 +22,4 @@ export function Performance({ show, song, long, title, names, onEnd, sung, onAll
+   const { muted } = useGame();
++  // A producers' song is danced from start to end
++  const what: What = sung ? "team" : long && song.track !== undefined ? "full" : long;
+   const player = useRef<Player>(null);
+@@ -29,4 +32,15 @@ export function Performance({ show, song, long, title, names, onEnd, sung, onAll
+   const cam = useRef(eye());
+-  const [stage] = useState<Stage>(() => ({ ...show, lines: sung ? stageLines(sung.who) : lines(song.parts, sections(long), show.cast.length) }));
++  const [stage] = useState<Stage>(() => ({ ...show, lines: sung ? stageLines(sung.who) : lines(song.parts, sections(what), show.cast.length) }));
+   const boy = !!sung?.m[0]?.man;
++  const low = show.cast.filter((d) => d.look.man).length * 2 > show.cast.length;
++  const [ready, setReady] = useState(song.track === undefined || !!sung || muted);
++  const [star, setStar] = useState("");
++  useEffect(() => {
++    if (ready) return;
++    const wait = window.setTimeout(() => setReady(true), 8000);
++    void voiced(song, low).finally(() => setReady(true));
++    return () => window.clearTimeout(wait);
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, []);
++  const centre = (b: number) => stage.lines?.find((l) => b >= l.from && b < l.to)?.ids[0];
+   const [track, setTrack] = useState<Sung>();
+@@ -46,3 +60,3 @@ export function Performance({ show, song, long, title, names, onEnd, sung, onAll
+   const start = () => {
+-    player.current = play(song, { muted, what: sung ? "team" : long, sung: track, low: show.cast.filter((d) => d.look.man).length * 2 > show.cast.length });
++    player.current = play(song, { muted, what, sung: track, low, who: (b) => (centre(b) ?? 0) % 3 });
+     setGo(true);
+@@ -64,3 +78,7 @@ export function Performance({ show, song, long, title, names, onEnd, sung, onAll
+       if (sung) setAt((v) => { const n = spot(sung.song, b); return n?.k === v?.k && n?.at === v?.at ? v : n; });
+-      else setWords(k === "verse" ? song.words[0] : k === "chorus" ? song.words[1] : k === "rap" ? song.words[2] : "");
++      else if (song.track !== undefined) {
++        const line = lineAt(p.at(b), b);
++        setWords(line < 0 ? "" : TRACKS[song.track]!.l[line]![0]);
++        setStar(line < 0 ? "" : k === "chorus" ? "Everyone" : names?.(centre(b) ?? 0) ?? "");
++      } else setWords(k === "verse" ? song.words[0] : k === "chorus" ? song.words[1] : k === "rap" ? song.words[2] : "");
+       if (!names || !stage.skill) return;
+@@ -90,6 +108,6 @@ export function Performance({ show, song, long, title, names, onEnd, sung, onAll
+         </div>
+-      ) : <p className="pointer-events-none absolute inset-x-4 bottom-20 text-center text-base font-bold text-white [text-shadow:0_1px_6px_#000]">{words}</p>}
++      ) : <p className="pointer-events-none absolute inset-x-4 bottom-20 text-center text-xl leading-tight font-bold text-white [text-shadow:0_1px_6px_#000]">{star && words ? <span className="block text-sm">{star}</span> : null}{words}</p>}
+       {note ? <p className="pointer-events-none absolute inset-x-0 top-2 mx-auto w-fit max-w-[92%] rounded-full bg-white/90 px-3 py-1 text-center text-sm font-bold text-[#5d3a6e]">{note}</p> : null}
+       <div className="absolute inset-x-3 bottom-3 mx-auto flex max-w-md gap-2">
+-        {go ? null : <Btn kind="main" off={!!sung && !track} className="min-w-0 flex-1" onClick={start}>{sung && !track ? "Getting the voices ready" : sung ? "Start" : `Start ${song.title}`}</Btn>}
++        {go ? null : <Btn kind="main" off={sung ? !track : !ready} className="min-w-0 flex-1" onClick={start}>{(sung ? !track : !ready) ? "Getting the voices ready" : sung ? "Start" : `Start ${song.title}`}</Btn>}
+         {go && names && stage.cast.length > 1 ? <Pick label="Watch" value={one ? names(stage.cast[one - 1]!.id) : "Everyone"} className="min-w-0 flex-1" onStep={(d) => setOne(step(one, d, stage.cast.length + 1))} /> : null}
+--- a/src/ui/Goods.tsx
++++ b/src/ui/Goods.tsx
+@@ -8,3 +8,3 @@ import { lineup, portrait } from "../art/stage.ts";
+ import { LETTERS } from "../game/data.ts";
+-import { big, front, GOODS, goodsCost, type Group, launch, letter, letterText, won } from "../game/engine.ts";
++import { albumName, big, front, GOODS, goodsCost, type Group, launch, letter, letterText, won } from "../game/engine.ts";
+ import { LogoEdit } from "./Cast.tsx";
+@@ -67,4 +67,4 @@ export function Album({ id }: { id: number }) {
+   return (
+-    <Screen title="Album cover" sub={g.era.song.title} onBack={back} art={<Art label="Album cover" draw={(x, w, h, dpr) => { room(x, w, h, light(g.c1, 0.6), "#fdeaf4"); sleeve(x, g, m, c, g.era.song.title, w / 2, h / 2, Math.min(w, h) * 0.45, dpr); }} />}>
+-      <Field label="Title" value={g.era.song.title} max={24} onChange={(v) => set((e) => { e.song.title = v; })} />
++    <Screen title="Album cover" sub={albumName(g.era)} onBack={back} art={<Art label="Album cover" draw={(x, w, h, dpr) => { room(x, w, h, light(g.c1, 0.6), "#fdeaf4"); sleeve(x, g, m, c, albumName(g.era), w / 2, h / 2, Math.min(w, h) * 0.45, dpr); }} />}>
++      <Field label="Album title" value={g.era.name ?? g.era.song.title} max={24} onChange={(v) => set((e) => { e.name = v; })} />
+       <Pick label="Background" value={COVERS[c.bg]} onStep={(k) => set((e) => { e.cover.bg = step(c.bg, k, COVERS.length); })} />
+@@ -177,3 +177,3 @@ export function GoodsRoom({ id }: { id: number }) {
+             } else if (tab === 3) shirt(x, g, w / 2, h / 2, r * 1.1);
+-            else sleeve(x, g, m, g.era.cover, g.era.song.title, w / 2, h / 2, r * 1.04, dpr);
++            else sleeve(x, g, m, g.era.cover, albumName(g.era), w / 2, h / 2, r * 1.04, dpr);
+           }}
