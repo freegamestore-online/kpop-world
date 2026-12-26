@@ -1,0 +1,153 @@
+--- a/src/ui/Group.tsx
++++ b/src/ui/Group.tsx
+@@ -1,2 +1,2 @@
+-import { useState } from "react";
++import { type ReactNode, useState } from "react";
+ import { light } from "../art/kit.ts";
+@@ -7,5 +7,6 @@ import { CONCEPTS, PLANS, STATS } from "../game/data.ts";
+ import { albumName, APP, balance, big, calls, chem, crew, danceScore, front, goodsWeek, invest, isOut, known, openFaults, releaseCost, songScore, styleScore, undecided, upkeep, wait, waiting, won } from "../game/engine.ts";
+-import { Art, Bar, Btn, cast, Pick, room, Screen, StageName, step, useGame, useGroup } from "./kit.tsx";
++import { Art, Bar, Btn, cast, Pick, room, Screen, StageName, step, Tabs, useGame, useGroup } from "./kit.tsx";
+ import { mark3, Row, useEra } from "./Make.tsx";
+ import { needsSong } from "./Producers.tsx";
++import type { View } from "./views.ts";
+ 
+@@ -14,2 +15,3 @@ export { Release } from "./Release.tsx";
+ 
++const Head = ({ children }: { children: ReactNode }) => <h3 className="hidden px-1 text-xs leading-none font-bold text-muted tall:block">{children}</h3>;
+ export function Hub({ id }: { id: number }) {
+@@ -24,5 +26,19 @@ export function Hub({ id }: { id: number }) {
+   const plan = PLANS[g.plan]!;
+-  const tile = (n: string, d: string, k: "song" | "dance" | "style" | "album" | "goods" | "fans" | "members" | "money") => (
+-    <Btn key={k} onClick={() => go({ k, id })} className="flex-col gap-0! px-0.5!"><span>{n}</span><span className="text-[11px] font-normal text-muted">{d}</span></Btn>
++  const faults = !out && undecided(g) ? "!" : out ? 0 : openFaults(s, g).length;
++  const tile = (n: string, d: string, v: View, dot?: number | string, off?: boolean) => (
++    <Btn key={n} off={off} onClick={() => go(v)} className="relative flex-col gap-0! px-0.5!">
++      <span className="text-[0.8125rem] tracking-tight">{n}</span>
++      <span className="max-w-full truncate text-[0.6875rem] font-normal text-muted">{d}</span>
++      {dot ? <span className="absolute top-0.5 right-0.5 min-w-5 rounded-full bg-accent px-1 text-xs text-paper">{dot}</span> : null}
++    </Btn>
+   );
++  const drill = tile("Practice room", out ? "Go in" : undecided(g) ? "Someone is ill" : faults ? `${faults} to fix` : "Go in", { k: "practice", id }, faults);
++  const band = [
++    tile("Members", `Balance ${balance(s, m).total}`, { k: "members", id }),
++    tile("Fans", g.promise ? `Album week ${g.promise.week}` : `Love ${Math.round(g.love)}`, { k: "fans", id }),
++    tile("Goods", `${g.goods.filter((x) => x.on).length} on sale`, { k: "goods", id }),
++    tile("Videos", `On ${APP}`, { k: "clips", id }),
++    tile("Brands, TV", isOut(g) ? (calls(g) ? "New offers" : "Ads and shows") : "After debut", { k: "work", id }, isOut(g) ? calls(g) : 0, !isOut(g)),
++    tile("Money", won(g.purse), { k: "money", id }),
++  ];
+   return (
+@@ -32,20 +48,22 @@ export function Hub({ id }: { id: number }) {
+       onBack={back}
+-      right={<Btn kind="line" onClick={() => go({ k: "era", id })} label={`${c.n} era: change the concept`}>{c.n} era</Btn>}
+       art={<Art live label={`${g.name}`} draw={(x, w, h, dpr, t) => { room(x, w, h, g.c1, light(g.c2, 0.4)); logo(x, g.logo, g.name, w / 2, h * 0.14, w * 0.6, h * 0.2, "#ffffff"); lineup(x, cast(front(m, g.leader), e.fits), w, h, dpr, t, e.form, "smile", 0.96, h * 0.25); }} />}
+     >
+-      <div className="grid grid-cols-4 gap-1">
+-        {out ? null : [
+-          tile(e.more ? "Songs" : "Song", needsSong(g) ? "Not chosen" : mark3(songScore(e.song, e.concept, m, s.trend).v), "song"),
+-          tile("Dance", mark3(danceScore(e.moves, e.form, e.concept, e.song, m).v), "dance"),
+-          tile("Style", mark3(styleScore(g, e, m).v), "style"),
+-          tile("Album", "Cover", "album"),
+-        ]}
+-        {tile("Goods", `${g.goods.filter((x) => x.on).length} on sale`, "goods")}
+-        {tile("Fans", g.promise ? `Album week ${g.promise.week}` : `Love ${Math.round(g.love)}`, "fans")}
+-        {tile("Members", `Balance ${balance(s, m).total}`, "members")}
+-        {tile("Money", won(g.purse), "money")}
+-        <Btn onClick={() => go({ k: "practice", id })} className="col-span-2 px-1! text-xs!">Practice room{!out && (undecided(g) || openFaults(s, g).length) ? <span className="rounded-full bg-accent px-2 text-xs text-paper">{openFaults(s, g).length || "!"}</span> : null}</Btn>
+-        <Btn onClick={() => go({ k: "clips", id })} className={`px-1! text-xs! ${isOut(g) || out ? "col-span-2" : "col-span-1"}`}>{isOut(g) || out ? `Videos on ${APP}` : "Videos"}</Btn>
+-        {out ? null : <Btn onClick={() => go({ k: "stylist", id })} className={`px-1! text-xs! ${isOut(g) ? "col-span-2" : "col-span-1"}`}>{isOut(g) ? "Concept and stylist" : "Concept"}</Btn>}
+-        {isOut(g) ? <Btn onClick={() => go({ k: "work", id })} className={`px-1! text-xs! ${out ? "col-span-4" : "col-span-2"}`}>Brands, ads and TV{calls(g) ? <span className="rounded-full bg-accent px-2 text-xs text-paper">{calls(g)}</span> : null}</Btn> : null}
++      {s.groups.length > 1 ? <Tabs list={s.groups.map((x) => x.name)} value={s.groups.indexOf(g)} onPick={(i) => go({ k: "group", id: s.groups[i]!.id }, true)} /> : null}
++      {out ? null : (
++        <>
++          <Head>{g.past.length ? "Next release" : "Getting ready for the debut"}</Head>
++          <div className="grid grid-cols-3 gap-1">
++            {tile(e.more ? "Songs" : "Song", needsSong(g) ? "Not chosen" : mark3(songScore(e.song, e.concept, m, s.trend).v), { k: "song", id }, needsSong(g) ? "!" : 0)}
++            {tile("Concept", c.n, { k: "era", id })}
++            {tile("Style", mark3(styleScore(g, e, m).v), { k: "style", id })}
++            {tile("Dance", mark3(danceScore(e.moves, e.form, e.concept, e.song, m).v), { k: "dance", id })}
++            {drill}
++            {tile("Album", "Cover", { k: "album", id })}
++          </div>
++          <Head>The group</Head>
++        </>
++      )}
++      <div className={`grid gap-1 ${out ? "grid-cols-4" : "grid-cols-3"}`}>
++        {band}
++        {out ? [drill, tile("Concept", c.n, { k: "era", id })] : null}
+       </div>
+@@ -102,3 +120,3 @@ export function Money({ id }: { id: number }) {
+       <div className="rounded-2xl bg-panel p-4 text-center"><div className="text-xs text-muted">In the group's purse</div><div className="font-display text-4xl font-bold">{won(g.purse)}</div></div>
+-      {lines.map(([n, v]) => <div key={n} className="flex justify-between px-2 text-sm"><span>{n}</span><b>{won(v)} a week</b></div>)}
++      {lines.map(([n, v]) => <div key={n} className="flex justify-between px-2 text-sm"><span className="text-[0.8125rem] tracking-tight">{n}</span><b>{won(v)} a week</b></div>)}
+       <p className="px-2 text-xs text-muted">Below zero, the group goes bankrupt. Above ₩45M it pays the company a share every week. The next release costs {won(releaseCost(g))}.</p>
+--- a/src/ui/Make.tsx
++++ b/src/ui/Make.tsx
+@@ -11,3 +11,3 @@ import { crew, danceScore, dress, type Era, front, type Group, HAIR_COLOURS, hai
+ import { useQuiet } from "./Cast.tsx";
+-import { Art, Btn, cast, Colour, Dots, Face, Pick, Screen, step, useGame, useGroup } from "./kit.tsx";
++import { Art, Btn, cast, Colour, Dots, Face, Pick, Screen, step, useGame, useGroup, useKeep } from "./kit.tsx";
+ 
+@@ -28,3 +28,3 @@ export function DanceRoom({ id }: { id: number }) {
+   const { g, set, m, back, muted } = useEra(id);
+-  const [slot, setSlot] = useState(0);
++  const [slot, setSlot] = useKeep("slot", 0);
+   const player = useRef<Player>(null);
+@@ -55,3 +55,3 @@ export function DanceRoom({ id }: { id: number }) {
+       <div className="grid grid-cols-4 gap-1">
+-        {e.moves.map((v, i) => <Btn key={i} on={i === slot} onClick={() => setSlot(i)} className="flex-col text-[11px]!"><span>Part {i + 1}</span><span className="font-normal">{MOVES[v]!.name}</span></Btn>)}
++        {e.moves.map((v, i) => <Btn key={i} on={i === slot} onClick={() => setSlot(i)} className="flex-col text-[0.6875rem]!"><span>Part {i + 1}</span><span className="font-normal">{MOVES[v]!.name}</span></Btn>)}
+       </div>
+@@ -67,5 +67,5 @@ export function StyleRoom({ id, who: first }: { id: number; who?: number }) {
+   const { g, set, m, back, go } = useEra(id);
+-  const [who, setWho] = useState(() => Math.max(0, m.findIndex((i) => i.id === first)));
+-  const [cat, setCat] = useState(first ? 0 : 2);
+-  const [all, setAll] = useState(false);
++  const [who, setWho] = useKeep("who", () => Math.max(0, m.findIndex((i) => i.id === first)));
++  const [cat, setCat] = useKeep("cat", first ? 0 : 2);
++  const [all, setAll] = useKeep("all", false);
+   if (!g) return null;
+@@ -139,3 +139,3 @@ export const Row = ({ m, fits, value, onPick }: { m: Idol[]; fits: Era["fits"];
+         <Face d={{ id: i.id, look: i.look, fit: onStage(fits[i.id] ?? i.fit) }} className="min-h-0 w-full flex-1" />
+-        <span className="w-full truncate text-center text-[11px] font-bold">{i.n}</span>
++        <span className="w-full truncate text-center text-[0.6875rem] font-bold">{i.n}</span>
+       </button>
+--- a/src/ui/Practice.tsx
++++ b/src/ui/Practice.tsx
+@@ -12,2 +12,3 @@ import { Art, Btn, Face, Pick, Screen, step, useGame, useGroup } from "./kit.tsx
+ import { Louder } from "./Turn.tsx";
++import { hush, speak, speaking } from "../audio/speech.ts";
+ 
+@@ -137,2 +138,3 @@ export function Practice({ id }: { id: number }) {
+   const say = (who: Idol, ...l: [number, string][]) => {
++    if (!muted) void speak(wake(), who, l.filter((q) => q[0] === 1).map((q) => q[1]));
+     spoke.current = { id: who.id, at: performance.now() };
+@@ -140,3 +142,5 @@ export function Practice({ id }: { id: number }) {
+   };
++  useEffect(() => hush, []);
+   const start = (kind: 1 | 2) => {
++    hush();
+     if (!muted) wake();
+@@ -154,2 +158,4 @@ export function Practice({ id }: { id: number }) {
+     setAt(who);
++    const p = here.find((q) => q.id === who);
++    if (p && !muted && !talk[who]) void speak(wake(), p, [aside(p, benched(g, p))], 700);
+     if (!run) goal.current = { id: who };
+@@ -226,3 +232,3 @@ export function Practice({ id }: { id: number }) {
+         v.face = turnTo(v.face, low ? -Math.PI / 2 : d ? 0 : heeds ? toYou : (n * 2.3) % 6.28, dt * 5);
+-        const talking = spoke.current.id === q.id && performance.now() - spoke.current.at < 2200;
++        const talking = at === q.id && speaking() ? true : spoke.current.id === q.id && performance.now() - spoke.current.at < 2200;
+         const mine = singerNow?.id === q.id && b >= 0;
+@@ -292,3 +298,3 @@ export function Practice({ id }: { id: number }) {
+       sub={i ? (benched(g, i) ? "Resting on the bench" : `Energy ${Math.round(i.en)}`) : run ? (run.kind === 1 ? `Dancing to ${e.song.title}` : `Singing ${TUNES[tune]!.t}, the coach's practice song`) : g.name}
+-      onBack={i ? () => setAt(0) : back}
++      onBack={i ? () => { hush(); setAt(0); } : back}
+       right={run ? <Btn kind="line" onClick={() => finish(beat.current() > 24 || one > 1)}>Stop</Btn> : null}
+@@ -343,4 +349,4 @@ export function Practice({ id }: { id: number }) {
+                 <Face d={dressed(lookOf(q, e.fits[q.id] ?? q.fit))} className="min-h-0 w-full flex-1" />
+-                <span className="w-full truncate text-center text-[11px] font-bold">{q.n}</span>
+-                {benched(g, q) ? <span className="absolute top-0.5 right-0.5 rounded-full bg-white/85 px-1 text-[10px] leading-4 font-bold text-[#5d3a6e]">Rests</span> : null}
++                <span className="w-full truncate text-center text-[0.6875rem] font-bold">{q.n}</span>
++                {benched(g, q) ? <span className="absolute top-0.5 right-0.5 rounded-full bg-white/85 px-1 text-[0.6875rem] leading-4 font-bold text-[#5d3a6e]">Rests</span> : null}
+               </button>
