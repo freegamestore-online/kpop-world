@@ -1,0 +1,141 @@
+--- a/src/game/clips.ts
++++ b/src/game/clips.ts
+@@ -4,2 +4,3 @@ import { clamp, type Era, type Group, int, mean, rnd, shuffle, type State } from
+ import { present, TIRED } from "./practice.ts";
++import { type Talk, talked } from "./press.ts";
+ import { rank, say } from "./groups.ts";
+@@ -10,5 +11,5 @@ import { danceScore, songScore } from "./score.ts";
+ export const APP = "Clipini";
+-export type Clip = { id: number; week: number; song: string; /** A song that is not out yet. */ soon?: boolean; kind: number; star: number; line: number; score: number; likes: number; up: number; hot?: boolean; /** Posted by the member, not filmed by you. */ own?: boolean; notes: [string, string][] };
++export type Clip = { id: number; week: number; song: string; /** A song that is not out yet. */ soon?: boolean; kind: number; star: number; line: number; score: number; likes: number; up: number; hot?: boolean; /** Posted by the member, not filmed by you. */ own?: boolean; /** What was asked and answered, in a press conference or an interview. */ talk?: Talk; notes: [string, string][] };
+ /** What to film. `solo` clips follow one member, `k` is the skill that carries them. The first three `lines` are yours to pick, `own` ones are what members write themselves. */
+-export const KINDS: { n: string; d: string; solo: boolean; k: 0 | 1; lines: string[]; own?: string[] }[] = [
++export const KINDS: { n: string; d: string; solo: boolean; k: 0 | 1 | 3; lines: string[]; own?: string[] }[] = [
+   { n: "Dance video", d: "The whole group in the set of your concept", solo: false, k: 1, lines: ["{song}, all the way through", "We learned this one in a week", "Watch the last eight counts"] },
+@@ -19,3 +20,7 @@ export const KINDS: { n: string; d: string; solo: boolean; k: 0 | 1; lines: stri
+   { n: "Practice diary", d: "One member shows how practice is going", solo: true, k: 1, lines: ["A day of practice with {name}", "{name} after the last class", "One week later, spot the difference"], own: ["Practice diary, day 12", "I finally got that turn right", "What I learned from my vocal coach today"] },
++  { n: "Press conference", d: "Reporters ask about the song, and you choose who answers", solo: false, k: 3, lines: ["{group} meets the press", "Everything about {song}", "Three questions for {group}"] },
++  { n: "Interview", d: "A talk at the table of Soundcheck Corner", solo: false, k: 3, lines: ["{group} on Soundcheck Corner", "Stories from the practice room", "Get to know {group}"] },
+ ];
++/** The kinds where people talk instead of performing. */
++export const TALKS = [6, 7];
+ export const POSTS = 2;
+@@ -25,3 +30,3 @@ const KEEP = 12;
+ export const ALONE = KINDS.flatMap((k, i) => (k.solo ? [i] : []));
+-export const TOGETHER = KINDS.flatMap((k, i) => (k.solo ? [] : [i]));
++export const TOGETHER = KINDS.flatMap((k, i) => (k.solo || k.k === 3 ? [] : [i]));
+ const FANS = ["minttea_07", "starlight.dori", "nightbus22", "haneul_days", "paperplane", "lightstick4u", "moka.bread", "encore_club", "rainyseoul", "tuna.and.rice", "onebeatlate", "blue.umbrella"];
+@@ -31,2 +36,4 @@ const SING = ["That high part gave me chills.", "Please put this version on the
+ const MEH = ["The song is nice. A bit more practice and it will be great.", "Someone was a little late there, but keep going!", "I like the song more than the dance.", "You will get there, {group}!"];
++const HEARD = ["That answer made my whole evening.", "They wait for each other to finish. I love that.", "I have watched the second answer five times.", "You can hear how much they practised.", "I would listen to them talk for an hour."];
++const QUIET = ["A little shy today, but so sweet.", "Give them a warm welcome, it is not easy up there!", "I hope the others get to say more next time."];
+ const SOON = ["Wait, is this a new song?", "When does {song} come out?", "I need the whole song now."];
+@@ -34,3 +41,3 @@ const SOON = ["Wait, is this a new song?", "When does {song} come out?", "I need
+ export const feed = (g: Group): Clip[] => g.feed ?? [];
+-export const posted = (s: State, g: Group) => feed(g).filter((c) => c.week === s.week && !c.own).length;
++export const posted = (s: State, g: Group) => feed(g).filter((c) => c.week === s.week && !c.own && c.kind !== 6).length;
+ /** The songs a group can film: the one that is out, and the next one as a first look. */
+@@ -46,3 +53,3 @@ export const caption = (g: Group, c: Pick<Clip, "kind" | "line" | "song">, name:
+ /** Put a video up. Fans see it at once. `at` is the song's place in `songs`, `own` means a member posted it. */
+-export function post(s: State, g: Group, kind: number, star: number, line: number, at = 0, own = false): Clip | undefined {
++export function post(s: State, g: Group, kind: number, star: number, line: number, at = 0, own = false, talk?: Talk): Clip | undefined {
+   const it = songs(g)[at];
+@@ -50,3 +57,3 @@ export function post(s: State, g: Group, kind: number, star: number, line: numbe
+   const who = m.find((i) => i.id === star) ?? m[0];
+-  if (!it || !who || (!own && posted(s, g) >= POSTS)) return;
++  if (!it || !who || (!own && kind !== 6 && posted(s, g) >= POSTS)) return;
+   const { era, soon } = it;
+@@ -55,6 +62,6 @@ export function post(s: State, g: Group, kind: number, star: number, line: numbe
+   const cast = K.solo ? [who] : m;
+-  const work = K.k ? danceScore(era.moves, era.form, era.concept, era.song, m).v : songScore(era.song, era.concept, m, s.trend).v;
++  const work = K.k === 1 ? danceScore(era.moves, era.form, era.concept, era.song, m).v : songScore(era.song, era.concept, m, s.trend).v;
+   const tired = Math.max(0, 55 - mean(cast.map((i) => i.en))) * 0.4;
+-  const score = Math.round(clamp(mean(cast.map((i) => i.s[K.k])) * 0.5 + mean(cast.map((i) => i.s[3])) * 0.15 + work * 0.3 + (era.song.genre === s.trend ? 9 : 0) + (last?.kind === kind && !own ? -9 : 3) - tired - (own ? 6 : 0) + int(s, -7, 10)));
+-  const again = feed(g).filter((c) => c.hot && c.song === era.song.title).length;
++  const score = talk ? Math.round(talked(s, g, talk)) : Math.round(clamp(mean(cast.map((i) => i.s[K.k])) * 0.5 + mean(cast.map((i) => i.s[3])) * 0.15 + work * 0.3 + (era.song.genre === s.trend ? 9 : 0) + (last?.kind === kind && !own ? -9 : 3) - tired - (own ? 6 : 0) + int(s, -7, 10)));
++  const again = (talk ? 1 : 0) + feed(g).filter((c) => c.hot && c.song === era.song.title).length;
+   // The same song can catch on more than once, but it gets harder each time
+@@ -63,6 +70,6 @@ export function post(s: State, g: Group, kind: number, star: number, line: numbe
+   const likes = Math.round(hot ? seen * 1.6 + (own ? 9000 : 26000) + (score - 60) * 1500 + rnd(s) * 6000 : seen);
+-  const pool = [...(score >= 50 ? [...GOOD, ...(K.k ? DANCE : SING)] : MEH), ...(soon ? SOON : [])];
++  const pool = [...(score >= 50 ? [...GOOD, ...(talk ? HEARD : K.k ? DANCE : SING)] : talk ? QUIET : MEH), ...(soon ? SOON : [])];
+   const names = shuffle(s, [...FANS]);
+   const notes = shuffle(s, pool).slice(0, 3).map((t, i): [string, string] => [names[i]!, fill(t, g, era.song.title, who.n)]);
+-  const c: Clip = { id: s.next++, week: s.week, song: era.song.title, soon: soon || undefined, kind, star: who.id, line, score, likes, up: likes, hot: hot || undefined, own: own || undefined, notes };
++  const c: Clip = { id: s.next++, week: s.week, song: era.song.title, soon: soon || undefined, kind, star: who.id, line, score, likes, up: likes, hot: hot || undefined, own: own || undefined, talk, notes };
+   g.feed = [c, ...feed(g)].slice(0, KEEP);
+--- a/src/game/data.ts
++++ b/src/game/data.ts
+@@ -164,3 +164,4 @@ export const LETTERS = [
+ // ---------- the audition room ----------
+-export const HELLO = ["Hello! My name is {n}. I'm {a} years old.", "Hi, I'm {n} and I'm {a}. Thank you for seeing me today!", "Good morning! I'm {n}, {a} years old. I'm a little nervous.", "Nice to meet you! I'm {n}. I'm {a}, and I practised all week."];
++/** The first thing they say: their name in one sentence, their age in the next. */
++export const HELLO: [string, string][] = [["Hello! My name is {n}.", "I'm {a} years old."], ["Hi, I'm {n}!", "I'm {a}. Thank you for seeing me today!"], ["Good morning! I'm {n}.", "I'm {a} years old, and a little nervous."], ["Nice to meet you! I'm {n}.", "I'm {a}, and I practised all week."]];
+ export const HOMES: Record<string, string[]> = {
+--- a/src/game/engine.ts
++++ b/src/game/engine.ts
+@@ -10,4 +10,5 @@ export * from "./brands.ts";
+ export * from "./deals.ts";
+-export { ALONE, APP, caption, type Clip, clipsWeek, feed, fresh, KINDS, ownClips, place as chartPlace, post, posted, POSTS, songs, TOGETHER, trending } from "./clips.ts";
++export { ALONE, APP, caption, type Clip, clipsWeek, feed, fresh, KINDS, ownClips, place as chartPlace, post, posted, POSTS, songs, TALKS, TOGETHER, trending } from "./clips.ts";
+ export { awayText, benched, decide, FAULTS, getUp, goThrough, isAway, NOTES, open as openFaults, parts as sungBy, practiceWeek, present, rehearsal, rehearsed, rehearse, sitOut, tell, undecided, waiting } from "./practice.ts";
+ export * from "./renew.ts";
++export * from "./press.ts";
+--- a/src/game/groups.ts
++++ b/src/game/groups.ts
+@@ -123,3 +123,3 @@ export function drop(s: State, g: Group): Result | undefined {
+   g.love = clamp(g.love + (total - 55) / 3);
+-  era.heat = Math.min(130, total + Math.min(25, g.fans / 8000) + (era.buzz ?? 0) + (era.song.hit ?? 0) * 14);
++  era.heat = Math.min(130, Math.max(total + Math.min(25, g.fans / 8000) + (era.buzz ?? 0), era.song.hit ? era.song.pop! + era.song.hit * 14 : 0));
+   for (const i of present(s, g)) i.en = clamp(i.en - 22);
+@@ -132,3 +132,6 @@ export function drop(s: State, g: Group): Result | undefined {
+   s.chart = rank(s);
+-  const spot = s.chart.findIndex((r) => r.mine === g.id) + 1;
++  // The best place of the songs that just came out, not of an older one
++  const now = eraSongs(era).map((x) => x.title);
++  const at = s.chart.slice(0, 10).findIndex((r) => r.mine === g.id && now.includes(r.t));
++  const spot = at + 1;
+   era.result = { week: s.week, total, parts, money, cost, fans: Math.round(gain), rank: spot, verdict };
+--- a/src/game/practice.ts
++++ b/src/game/practice.ts
+@@ -16,3 +16,3 @@ export const NOTES = [
+ export const FAULTS = ["", "comes in late", "goes the wrong way", "forgets a move", "stumbles", "goes off the tune", "sings to the floor"];
+-const THANKS = [
++export const THANKS = [
+   "",
+@@ -25,3 +25,3 @@ const THANKS = [
+ ];
+-const PUZZLED = ["Really? I'll watch for it, but I think that part was right.", "Hm, that wasn't me, I think. I'll check in the mirror.", "I'm not sure I did. Can you watch me once more?"];
++export const PUZZLED = ["Really? I'll watch for it, but I think that part was right.", "Hm, that wasn't me, I think. I'll check in the mirror.", "I'm not sure I did. Can you watch me once more?"];
+ /** Tired people sit down below this, and get up again above `FRESH`. */
+--- a/src/game/talk.ts
++++ b/src/game/talk.ts
+@@ -5,3 +5,3 @@ import { story } from "./past.ts";
+ 
+-export type Talker = { id: number; n: string; age: number; from: string; trait: number; s: readonly number[] };
++export type Talker = { id: number; n: string; age: number; from: string; man?: boolean; trait: number; s: readonly number[] };
+ export type Topic =
+--- a/src/index.css
++++ b/src/index.css
+@@ -6,3 +6,13 @@
+ @custom-variant side (@media ((max-height: 480px) and (min-width: 540px)) or (min-width: 900px));
++/* The four parts of the game sit at the left there, if the window is wide enough for both. */
++@custom-variant rail (@media ((max-height: 480px) and (min-width: 640px)) or (min-width: 900px));
++/* Tall enough to keep the four parts under every screen. */
++@custom-variant tall (@media (min-height: 624px));
+ 
++/* A tablet or a computer has room to spare, so words, buttons and gaps all grow together there */
++@media (min-width: 700px) and (min-height: 700px) {
++  html {
++    font-size: 125%;
++  }
++}
+ @theme inline {
+@@ -129 +139,7 @@ textarea {
+ }
++
++/* How popular a song is: the game's own pink, not the browser's green. */
++.bar { appearance: none; height: 0.5rem; border: 0; border-radius: 1rem; overflow: hidden; background: var(--tint); }
++.bar::-webkit-progress-bar { background: var(--tint); }
++.bar::-webkit-progress-value { background: var(--accent); border-radius: 1rem; }
++.bar::-moz-progress-bar { background: var(--accent); }

@@ -1,0 +1,88 @@
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -10,3 +10,4 @@ import { Page } from "./ui/pages.tsx";
+ import { Charts, Groups, Home, Trainees } from "./ui/Studio.tsx";
+-import { Art, Btn, Ctx, Field, type Game, GroupPick, room, Screen, type View } from "./ui/kit.tsx";
++import { Art, Btn, Ctx, Field, forget, type Game, GroupPick, Place, room, Screen } from "./ui/kit.tsx";
++import { back, clear, go, Nav, type Nav as Open, placeOf, press, still } from "./ui/nav.tsx";
+ 
+@@ -24,3 +25,2 @@ function load(): State | null {
+ }
+-const TABS = ["Studio", "Trainees", "Groups", "Charts"];
+ 
+@@ -68,3 +68,3 @@ export default function App() {
+               </p>
+-              <p>Every trainee, group, company, brand and new song here is invented. The music is made by the game itself, and the producers' songs are sung by computer voices made with Kokoro (Apache 2.0). The 3D people are built from the free (CC0) sample characters that VRoid gives away. The trainees' answers were written for the game, and no AI service is used. The audition voices are real singers from VocalSet by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo (licence CC BY 4.0), cut and changed for each trainee. "Row, Row, Row Your Boat" is a song from 1852 that anyone may sing. The fans are part of the game, and your letters never leave this device.</p>
++              <p>Every trainee, group, company, brand and new song here is invented. The music is made by the game itself, and the producers' songs, and everything trainees and reporters say, use computer voices made with Kokoro (Apache 2.0). The 3D people are built from the free (CC0) sample characters that VRoid gives away. The trainees' answers were written for the game, and no AI service is used. The audition voices are real singers from VocalSet by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo (licence CC BY 4.0), cut and changed for each trainee. "Row, Row, Row Your Boat" is a song from 1852 that anyone may sing. The fans are part of the game, and your letters never leave this device.</p>
+             </div>
+@@ -107,4 +107,4 @@ function Desk({ s, setS }: { s: State; setS: (s: State | null) => void }) {
+   const { muted } = useSound();
+-  const [tab, setTab] = useState(0);
+-  const [stack, setStack] = useState<View[]>(() => (s.hall ? [{ k: "audition" }] : []));
++  // An audition that was still going opens again
++  const [nav, setNav] = useState<Open>(() => (s.hall ? go({ tab: 0, open: [[], [], [], []] }, { k: "audition" }) : { tab: 0, open: [[], [], [], []] }));
+   const [toast, setToast] = useState<string>();
+@@ -130,3 +130,3 @@ function Desk({ s, setS }: { s: State; setS: (s: State | null) => void }) {
+     s, act, muted, say,
+-    go: (v) => {
++    go: (v, swap) => {
+       if (muted && !told.current && ["song", "show", "dance", "release"].includes(v.k)) {
+@@ -135,11 +135,17 @@ function Desk({ s, setS }: { s: State; setS: (s: State | null) => void }) {
+       }
+-      setStack((k) => [...k, v]);
+-    },
+-    back: () => setStack((k) => k.slice(0, -1)),
+-    home: (t) => {
+-      setStack([]);
+-      if (t !== undefined) setTab(t);
++      setNav((n) => go(swap ? back(n) : n, v));
+     },
++    back: () => setNav(back),
++    home: (t) => setNav((n) => clear(n, t)),
+   }), [s, act, muted, say]);
+-  const v = stack.at(-1);
++  // A group that has closed has no screens left
++  const on = still(nav, (id) => s.groups.some((g) => g.id === id));
++  const v = on.open[on.tab]!.at(-1);
++  const place = placeOf(v, on.tab);
++  const alive = [0, 1, 2, 3].map((t) => placeOf(undefined, t)).concat(on.open.flat().map((w) => placeOf(w, 0)), "show", "form").join();
++  useEffect(() => {
++    const all = alive.split(",");
++    forget((p) => all.includes(p));
++  }, [alive]);
++  useEffect(() => () => forget(() => false), []);
+   if (s.over) return (
+@@ -150,13 +156,11 @@ function Desk({ s, setS }: { s: State; setS: (s: State | null) => void }) {
+   );
+-  const page = () => (v ? <Page v={v} /> : [<Home key="h" />, <Trainees key="t" />, <Groups key="g" />, <Charts key="c" />][tab]);
++  const page = () => (v ? <Page v={v} /> : [<Home key="h" />, <Trainees key="t" />, <Groups key="g" />, <Charts key="c" />][on.tab]);
+   return (
+     <Ctx.Provider value={game}>
+-      <div className="absolute inset-0 flex flex-col">
+-        <div key={v ? `${v.k}${stack.length}` : tab} className="relative min-h-0 flex-1">{page()}</div>
+-        {v ? null : (
+-          <nav className="grid shrink-0 grid-cols-4 gap-1 border-t border-line bg-paper p-1" aria-label="Main">
+-            {TABS.map((t, i) => <Btn key={t} on={i === tab} kind="line" className="border-transparent text-xs!" onClick={() => setTab(i)}>{t}</Btn>)}
+-          </nav>
+-        )}
+-        {toast ? <div role="status" className="pointer-events-none absolute inset-x-4 top-14 z-10 mx-auto max-w-sm rounded-2xl bg-btn px-4 py-2 text-center text-sm font-bold text-btnink shadow-lg">{toast}</div> : null}
++      <div className="absolute inset-0 flex flex-col rail:flex-row-reverse">
++        <Place.Provider value={place}>
++          <div key={place} className="relative min-h-0 min-w-0 flex-1">{page()}</div>
++        </Place.Provider>
++        <Nav s={s} at={on.tab} deep={!!v} onPick={(t) => setNav((n) => press(n, t))} />
++        {toast ? <div role="status" className="pointer-events-none absolute inset-x-4 top-14 z-10 tall:top-24 mx-auto max-w-sm rounded-2xl bg-btn px-4 py-2 text-center text-sm font-bold text-btnink shadow-lg">{toast}</div> : null}
+       </div>
+--- a/src/game/ask.ts
++++ b/src/game/ask.ts
+@@ -81,4 +81,8 @@ export const QUESTIONS: Question[] = LIST.map(([kind, say, l], n) => ({
+   a: (i) => {
+-    const list = typeof l === "function" ? l(i) : l;
+-    return list[Math.floor(roll(i.id, n + 1) * list.length)]!;
++    const whole = typeof l === "function" ? l(i) : l;
++    // Few people come from outside Korea, so each of those voices tells half of the longer lists
++    const list = i.from === "Korea" || whole.length < 4 ? whole : whole.filter((_, k) => (k + n) % 2 === (i.man ? 1 : 0));
++    // Fans of the same group tell the same story about it, so every answer can be recorded
++    const same = list.some((t) => RIVALS.some((r) => t.includes(r)));
++    return list[Math.floor(roll(same ? (i.id % RIVALS.length) + 1 : i.id, n + 1) * list.length)]!;
+   },
