@@ -1,0 +1,157 @@
+--- a/src/App.test.tsx
++++ b/src/App.test.tsx
+@@ -11,3 +11,3 @@ test("you name your company, and it is still there after a reload", () => {
+   // You start at your desk in the audition room
+-  expect(screen.getByText(/^1 of 24\. Meeting/)).toBeInTheDocument();
++  expect(screen.getByText(/^Meeting 1 of 24/)).toBeInTheDocument();
+   fireEvent.click(screen.getByLabelText("Back"));
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -68,3 +68,3 @@ export default function App() {
+               </p>
+-              <p>Every trainee, group, company, brand and new song here is invented. The music is made by the game itself. The 3D people are built from the free (CC0) sample characters that VRoid gives away. When you type to a trainee, the game picks one of its own answers. No AI service is used and nothing you type leaves this device. The audition voices are real singers from VocalSet by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo (licence CC BY 4.0), cut and changed for each trainee. "Row, Row, Row Your Boat" is a song from 1852 that anyone may sing. The fans are part of the game, and your letters never leave this device.</p>
++              <p>Every trainee, group, company, brand and new song here is invented. The music is made by the game itself. The 3D people are built from the free (CC0) sample characters that VRoid gives away. The trainees' answers were written for the game, and no AI service is used. The audition voices are real singers from VocalSet by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo (licence CC BY 4.0), cut and changed for each trainee. "Row, Row, Row Your Boat" is a song from 1852 that anyone may sing. The fans are part of the game, and your letters never leave this device.</p>
+             </div>
+--- a/src/audio/sing.ts
++++ b/src/audio/sing.ts
+@@ -4,3 +4,3 @@ import { dice, perform, RATE, unpack, type Manner, type Sung, type Take } from "
+ /**
+- * Real singing: thirteen recordings of professional singers (see SINGERS.md), reshaped for each trainee.
++ * Real singing: six recordings of professional singers (see SINGERS.md), reshaped for each trainee.
+  * Everyone gets their own voice, home note, speed and size, and their singing skill decides how much goes wrong.
+@@ -82,5 +82,8 @@ export const TUNES: Tune[] = [
+ ];
+-/** The recordings, with seconds per beat as sung. The first three of each are plain, the rest have vibrato. */
+-const GIRLS: [string, number][] = [["g1", 0.419], ["g2", 0.456], ["g3", 0.416], ["g4", 0.495], ["g5", 0.525], ["g6", 0.39]];
+-const BOYS: [string, number][] = [["b1", 0.46], ["b2", 0.53], ["b3", 0.415], ["b4", 0.448], ["b5", 0.429], ["b6", 0.442], ["b7", 0.504]];
++/**
++ * The recordings, with seconds per beat as sung and how much of the trained, concert-hall ring to take out (dB).
++ * Only the plain takes are used: the ones with a wide vibrato sounded like opera.
++ */
++const GIRLS: [string, number, number][] = [["g1", 0.419, 7], ["g2", 0.456, 1], ["g3", 0.416, 4]];
++const BOYS: [string, number, number][] = [["b1", 0.46, 7], ["b2", 0.53, 7], ["b3", 0.415, 1]];
+ 
+@@ -113,3 +116,3 @@ export const voicesOk = () => !damaged.length && TUNES.every((s) => s.lines.ever
+ export type Singer = Manner & { boy: boolean; take: string; /** seconds per beat of "Row" */ pace: number; /** 0 to 100 */ skill: number };
+-export const singer = (i: { id: number; man: boolean; s: number[]; look: { tall: number } }): Singer => {
++export const singer = (i: { id: number; age: number; man: boolean; s: number[] }): Singer => {
+   const roll = dice(i.id * 7 + 3);
+@@ -119,11 +122,12 @@ export const singer = (i: { id: number; man: boolean; s: number[]; look: { tall:
+   const all = i.man ? BOYS : GIRLS;
+-  const [take, pace] = all[(i.id + Math.floor(i.id / 24)) % all.length]!;
+-  const plain = all.findIndex((v) => v[0] === take) < 3;
++  const [take, pace, ring] = all[(i.id + Math.floor(i.id / 24)) % all.length]!;
++  // 0 at thirteen, 1 at seventeen and over: the singers are adults, so the youngest are moved the furthest
++  const old = Math.max(0, Math.min(1, (i.age - 13) / 4));
+   return {
+-    boy: i.man, take, skill, rough, seed: i.id, home: i.man ? 47.7 : 60.1,
+-    key: (i.man ? 49 : 60) + Math.floor(roll() * (i.man ? 5 : 4)), size: (i.man ? 1 : 0.98) + roll() * 0.11,
++    boy: i.man, take, skill, rough, seed: i.id, home: i.man ? 47.7 : 60.1, ring,
++    key: (i.man ? 53 - Math.round(old * 4) : 60) + Math.floor(roll() * 3), size: (i.man ? 1.13 - old * 0.09 : 1.16 - old * 0.09) + (roll() - 0.5) * 0.03,
+     pace: Math.max(0.4, Math.min(0.52, pace * (0.95 + roll() * 0.1))),
+-    breath: 0.01 + roll() * 0.03 + rough * 0.12, vibrato: plain ? (0.12 + skill * 0.003) * Math.max(0, 1 - rough * 2.2) : 0,
+-    // A trained vibrato would give a beginner away
+-    calm: plain ? 0 : 0.5 + rough * 0.4,
++    breath: 0.03 + (1 - old) * 0.02 + roll() * 0.02 + rough * 0.1,
++    // Straight notes, with only a touch of movement at the end of a strong singer's long ones
++    vibrato: skill >= 60 ? 0.07 : 0, calm: 0.5,
+   };
+@@ -158,3 +162,3 @@ function air(c: AudioContext): AudioBuffer {
+       low += (Math.random() * 2 - 1 - low) * (0.65 - t * 0.5);
+-      d[i] = t < 0.012 ? 0 : low * Math.exp(-t * 6.5);
++      d[i] = t < 0.012 ? 0 : low * Math.exp(-t * 11);
+     }
+@@ -209,3 +213,3 @@ export function solo(song: number, o: Singer, muted: boolean): Solo {
+       const wet = c.createGain();
+-      wet.gain.value = 0.3;
++      wet.gain.value = 0.12;
+       const hall = c.createConvolver();
+--- a/src/audio/voice.ts
++++ b/src/audio/voice.ts
+@@ -15,3 +15,3 @@ export type Manner = {
+   /** 0 is a finished singer, 1 is a complete beginner */ rough: number;
+-  breath: number; vibrato: number; /** How much to tame a wide vibrato, 0 to 1 */ calm: number; seed: number;
++  breath: number; vibrato: number; /** How much to tame a wide vibrato, 0 to 1 */ calm: number; /** Trained ring to take out, in dB */ ring: number; seed: number;
+ };
+@@ -112,2 +112,18 @@ export function dice(seed: number): () => number {
+ 
++/** Turn one region of the sound down. */
++function dip(x: Float32Array, hz: number, db: number) {
++  const a = 10 ** (db / 40);
++  const w = (2 * Math.PI * hz) / RATE;
++  const al = Math.sin(w) / 1.7;
++  const n = 1 + al / a;
++  const [b0, b1, b2, a2] = [(1 + al * a) / n, (-2 * Math.cos(w)) / n, (1 - al * a) / n, (1 - al / a) / n];
++  let [x1, x2, y1, y2] = [0, 0, 0, 0];
++  for (let i = 0; i < x.length; i++) {
++    const v = x[i]!;
++    const y = b0 * v + b1 * x1 + b2 * x2 - b1 * y1 - a2 * y2;
++    [x2, x1, y2, y1] = [x1, v, y1, y];
++    x[i] = y;
++  }
++}
++
+ export function perform(T: Take, song: Sung[], seconds: number, o: Manner): Float32Array<ArrayBuffer> {
+@@ -221,2 +237,14 @@ export function perform(T: Take, song: Sung[], seconds: number, o: Manner): Floa
+   }
++  // A trained voice carries a hall by its ring near 3 kHz. Without it, the same person sounds like someone singing in a room.
++  dip(out, 3000 * Math.sqrt(o.size), -o.ring);
++  // And no swelling on long notes: loud and quiet come a little closer together
++  let slow = 0;
++  let sum = 0;
++  let much = 1;
++  for (let i = 0; i < out.length; i++) if (Math.abs(out[i]!) > 0.01) { sum += Math.abs(out[i]!); much++; }
++  const usual = sum / much;
++  for (let i = 0; i < out.length; i++) {
++    slow += (Math.abs(out[i]!) - slow) * 0.0006;
++    out[i]! *= Math.max(0.6, Math.min(1.6, (usual / Math.max(slow, usual * 0.15)) ** 0.4));
++  }
+   // Air in the voice, following its loudness
+--- a/src/ui/Turn.tsx
++++ b/src/ui/Turn.tsx
+@@ -74,9 +74,9 @@ export function Words({ i, step, pick, turn }: { i: Idol; step: number; pick: nu
+   return (
+-    <div className="rounded-2xl border-2 border-line bg-panel px-2 py-1 text-center leading-tight">
+-      <p className="truncate text-[11px] text-muted">{step === 1 ? `${tune.t}${pick === own(i.id).song ? ", the song they prepared" : ", your pick"}` : `The dance they prepared, to ${COVER_SONGS[own(i.id).hit]!.t}`}</p>
++    <div className="flex flex-col justify-center rounded-2xl border-2 border-line bg-panel px-2 py-1.5 text-center leading-tight side:flex-1">
++      <p className="text-sm leading-tight text-muted">{step === 1 ? `${tune.t}${pick === own(i.id).song ? ", the song they prepared" : ", your pick"}` : `The dance they prepared, to ${COVER_SONGS[own(i.id).hit]!.t}`}</p>
+       {step === 1 ? (
+-        <p className="text-base leading-tight font-bold" aria-label={l.w.join(" ").replace(/- /g, "")}>
++        <p className="text-lg leading-tight font-bold md:text-2xl" aria-label={l.w.join(" ").replace(/- /g, "")}>
+           {l.w.map((w, k) => <span key={k} className={k === word.at && on ? "text-accent underline" : k < word.at || !on ? "" : "text-muted"}>{w.endsWith("-") ? w.slice(0, -1) : `${w} `}</span>)}
+         </p>
+-      ) : <p className="text-base leading-tight font-bold">{on && name ? name.charAt(0).toUpperCase() + name.slice(1) : "Ready"}</p>}
++      ) : <p className="text-lg leading-tight font-bold md:text-2xl">{on && name ? name.charAt(0).toUpperCase() + name.slice(1) : "Ready"}</p>}
+     </div>
+--- a/src/ui/kit.tsx
++++ b/src/ui/kit.tsx
+@@ -2,2 +2,4 @@ import { createContext, type ReactNode, useContext, useEffect, useRef, useState
+ export { studio as room } from "../art/room.ts";
++import type { View } from "./views.ts";
++export type { View };
+ import { onCast } from "../art/cast.ts";
+@@ -10,3 +12,2 @@ import { goodName } from "../game/talk.ts";
+ 
+-export type View = { k: "audition" | "show" | "form" | "rooms" | "past" | "goals" } | { k: "person" | "group" | "song" | "dance" | "style" | "album" | "goods" | "fans" | "money" | "members" | "release" | "era"; id: number };
+ export type Game = { s: State; act: <T>(fn: (s: State) => T) => T; go: (v: View) => void; back: () => void; home: (tab?: number) => void; muted: boolean; say: (t: string) => void };
+@@ -160,10 +161,11 @@ export function Parts({ parts }: { parts: Part[] }) {
+ /** Title, picture, controls. On its side the picture moves to the left. */
+-export function Screen({ title, sub, onBack, art, children, right }: { title: string; sub?: ReactNode; onBack?: () => void; art?: ReactNode; children: ReactNode; right?: ReactNode }) {
++export function Screen({ over, title, sub, onBack, art, children, right }: { /** A small line above the title. With it, nothing at the top is cut short. */ over?: string; title: string; sub?: ReactNode; onBack?: () => void; art?: ReactNode; children: ReactNode; right?: ReactNode }) {
+   return (
+     <div className={`absolute inset-0 grid grid-cols-1 bg-paper ${art ? "grid-rows-[auto_minmax(0,1fr)_auto] side:grid-cols-2 side:grid-rows-[auto_minmax(0,1fr)]" : "grid-rows-[auto_minmax(0,1fr)]"}`}>
+-      <div className={`flex h-12 items-center gap-2 px-2 side:h-11 ${art ? "side:col-start-2" : ""}`}>
++      <div className={`flex items-center gap-2 px-2 ${over ? "py-1" : "h-12 side:h-11"} ${art ? "side:col-start-2" : ""}`}>
+         {onBack ? <Btn kind="line" onClick={onBack} label="Back" className="text-lg">‹</Btn> : null}
+         <div className="min-w-0 flex-1 px-1">
+-          <h2 className="truncate font-display text-lg leading-tight font-bold">{title} <span aria-hidden="true" className="text-sm text-btn">♥</span></h2>
+-          {sub ? <div className="line-clamp-2 text-xs leading-tight text-muted">{sub}</div> : null}
++          {over ? <div className="text-sm leading-tight break-words text-muted">{over}</div> : null}
++          <h2 className={`font-display leading-tight font-bold ${over ? "text-xl break-words md:text-2xl" : "truncate text-lg"}`}>{title} <span aria-hidden="true" className="text-sm text-btn">♥</span></h2>
++          {sub ? <div className={over ? "text-sm leading-tight font-bold md:text-lg" : "line-clamp-2 text-xs leading-tight text-muted"}>{sub}</div> : null}
+         </div>
+@@ -223,3 +225,3 @@ export function Stars({ label, value, onPick }: { label: string; value: number;
+     <div className="flex items-center rounded-2xl border-2 border-line bg-panel pl-2" role="group" aria-label={label}>
+-      <span className="w-16 shrink-0 text-xs font-bold">{label}</span>
++      <span className="w-16 shrink-0 text-sm leading-tight font-bold">{label}</span>
+       {[1, 2, 3, 4, 5].map((v) => (

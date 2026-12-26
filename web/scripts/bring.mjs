@@ -1,8 +1,9 @@
 // Brings in the game's source before each build. K-pop-World began at another address, and the files that have
 // not changed since the move are read from there, at one fixed commit. Files named in OURS live in this
-// repository and are left alone: when you change a file, add it here in full and put its path in the list.
+// repository and are left alone. To change one of the others, either add it here in full and put its path in
+// the list, or add a patch to web/changes. Patches are applied in the order of their names.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +11,7 @@ import { fileURLToPath } from "node:url";
 const FROM = "https://codeload.github.com/freegamestore-online/budgie-kpop-studio/tar.gz/";
 const COMMIT = "694d65c091969fcc4871f38386e09deeb53f137d";
 /** Paths under web/ that this repository has its own version of. */
-const OURS = new Set(["scripts/bring.mjs", "scripts/check-styling.mjs"]);
+const OURS = new Set(["scripts/bring.mjs", "scripts/check-styling.mjs", "src/ui/Audition.tsx"]);
 
 const web = fileURLToPath(new URL("..", import.meta.url));
 const box = mkdtempSync(join(tmpdir(), "source-"));
@@ -42,6 +43,9 @@ try {
     });
   }
   console.log(`Brought in ${n} files.`);
+  for (const name of readdirSync(join(web, "changes")).filter((f) => f.endsWith(".patch")).sort()) {
+    execFileSync("patch", ["-p1", "--forward", "--fuzz=0", "--no-backup-if-mismatch", "-r", "-", "-i", join("changes", name)], { cwd: web, stdio: "inherit" });
+  }
 } finally {
   rmSync(box, { recursive: true, force: true });
 }
