@@ -1,0 +1,142 @@
+--- a/src/ui/Clips.tsx
++++ b/src/ui/Clips.tsx
+@@ -4,12 +4,21 @@ import { dressed } from "../art/practice.ts";
+ import { lines } from "../art/troupe.ts";
+-import { type Player, play, sections, stop } from "../audio/synth.ts";
++import { type Player, play, sections, stop, wake } from "../audio/synth.ts";
+ import { CONCEPTS } from "../game/data.ts";
+-import { ALONE, APP, big, caption, chartPlace, type Clip, crew, feed, fresh, front, type Group, KINDS, post, posted, POSTS, present, type Song, songs, TOGETHER, trending } from "../game/engine.ts";
++import { ALONE, APP, big, caption, chartPlace, type Clip, crew, feed, fresh, front, type Group, KINDS, post, posted, POSTS, present, pressDue, questions, type Song, songs, TALKS, type Talk, TOGETHER, trending } from "../game/engine.ts";
+ import { useQuiet } from "./Cast.tsx";
+-import { Art, Btn, cast, Pick, Screen, step, Tabs, useGame, useGroup } from "./kit.tsx";
++import { Art, Btn, cast, Pick, Screen, step, Tabs, useGame, useGroup, useKeep } from "./kit.tsx";
+ import { Row } from "./Make.tsx";
++import { Interview, TalkVideo } from "./Press.tsx";
+ 
+ type Crew = ReturnType<typeof crew>;
++const Under = ({ g, c, who }: { g: Group; c: Pick<Clip, "kind" | "line" | "song" | "own">; who: string }) => (
++  <>
++    <b className="block text-sm">{c.own ? `${who} from ${g.name}` : g.name}</b>
++    <span className="block text-xs">{caption(g, c, who)}</span>
++  </>
++);
++type Props = { g: Group; m: Crew; c: Pick<Clip, "kind" | "star" | "line" | "song" | "own" | "talk">; song?: Song; burst: number };
++const Video = (p: Props) => (TALKS.includes(p.c.kind) ? <TalkVideo g={p.g} m={p.m} c={p.c} under={<Under g={p.g} c={p.c} who="" />} /> : <Dance {...p} />);
+ /** A video that plays on its own, with sound when you ask for it. */
+-function Video({ g, m, c, song, burst }: { g: Group; m: Crew; c: Pick<Clip, "kind" | "star" | "line" | "song" | "own">; song?: Song; burst: number }) {
++function Dance({ g, m, c, song, burst }: Props) {
+   const { muted } = useGame();
+@@ -47,4 +56,3 @@ function Video({ g, m, c, song, burst }: { g: Group; m: Crew; c: Pick<Clip, "kin
+       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent px-3 pt-8 pb-2 text-white">
+-        <b className="block text-sm">{c.own ? `${who.n} from ${g.name}` : g.name}</b>
+-        <span className="block text-xs">{caption(g, c, who.n)}</span>
++        <Under g={g} c={c} who={who.n} />
+       </div>
+@@ -56,8 +64,9 @@ const Heart = ({ n }: { n: string }) => <span className="font-bold tabular-nums"
+ /** The pretend video app: post, watch the likes come in, and see what is trending. */
+-export function Clips({ id }: { id: number }) {
++export function Clips({ id, who }: { id: number; who?: number }) {
+   const { s, back } = useGame();
+   const g = useGroup(id);
+-  const [tab, setTab] = useState(0);
+-  const [at, setAt] = useState(0);
+-  const [make, setMake] = useState(false);
++  const [tab, setTab] = useKeep("tab", 0);
++  const [at, setAt] = useKeep("at", 0);
++  // The way here from a release goes straight to the press conference
++  const [make, setMake] = useState(!!who);
+   if (!g) return null;
+@@ -66,3 +75,3 @@ export function Clips({ id }: { id: number }) {
+   const list = tab === 1 ? all.filter((q) => KINDS[q.kind]!.solo) : all;
+-  if (make) return <NewClip id={id} onBack={() => { setMake(false); setAt(0); }} />;
++  if (make) return <NewClip id={id} first={who} onBack={() => { setMake(false); setAt(0); }} />;
+   const c = list[at % Math.max(1, list.length)];
+@@ -95,3 +104,3 @@ export function Clips({ id }: { id: number }) {
+       ) : <p className="rounded-2xl bg-panel p-3 text-sm">{tab ? "Film one member alone, or wait a week: members post videos of their own here too." : "Film the group or one member and post it here. Members post by themselves as the weeks go by. If a video takes off, its song trends."}</p>}
+-      <Btn kind="main" off={!left} onClick={() => setMake(true)}>{left ? "Post a new video" : "Next video next week"}</Btn>
++      <Btn kind="main" off={!left && !pressDue(g)} onClick={() => setMake(true)}>{left || pressDue(g) ? "Post a new video" : "Next video next week"}</Btn>
+     </Screen>
+@@ -105,3 +114,3 @@ const Notes = ({ c }: { c: Clip }) => (
+ 
+-function NewClip({ id, onBack }: { id: number; onBack: () => void }) {
++function NewClip({ id, first = 0, onBack }: { id: number; first?: number; onBack: () => void }) {
+   const { s, act } = useGame();
+@@ -109,3 +118,3 @@ function NewClip({ id, onBack }: { id: number; onBack: () => void }) {
+   const m = present(s, g);
+-  const [kind, setKind] = useState(0);
++  const [kind, setKind] = useState(first);
+   const [star, setStar] = useState(g.leader);
+@@ -113,3 +122,5 @@ function NewClip({ id, onBack }: { id: number; onBack: () => void }) {
+   const [which, setWhich] = useState(0);
++  const left = POSTS - posted(s, g);
+   const [res, setRes] = useState<Clip>();
++  const [live, setLive] = useState<number[]>();
+   const [seen, setSeen] = useState(0);
+@@ -141,7 +152,12 @@ function NewClip({ id, onBack }: { id: number; onBack: () => void }) {
+   }
++  const chat = TALKS.includes(kind);
++  const send = (talk?: Talk) => setRes(act((d) => post(d, d.groups.find((q) => q.id === id)!, kind, who.id, line, which % all.length, false, talk)));
++  if (live) return <Interview g={g} m={m} show={kind === 7} qs={live} onDone={(t) => { setLive(undefined); send(t); }} onBack={() => setLive(undefined)} />;
+   const c = { kind, star: who.id, line, song: it.era.song.title };
++  // A press conference comes once with every song, and an interview counts like any other video
++  const off = kind === 6 ? !pressDue(g) : !left;
+   return (
+     <Screen title="New video" sub={it.soon ? `A first look at ${c.song}` : c.song} onBack={onBack} art={<Video g={g} m={m} c={c} burst={0} />}>
+-      <Tabs list={["Whole group", "One member"]} value={K.solo ? 1 : 0} onPick={(i) => { setKind((i ? ALONE : TOGETHER)[0]!); setLine(0); }} />
+-      <Pick label="Film" value={K.n} note={K.d} onStep={(d) => { const k = K.solo ? ALONE : TOGETHER; setKind(k[step(k.indexOf(kind), d, k.length)]!); setLine(0); }} />
++      <Tabs list={["Whole group", "One member", "Talking"]} value={chat ? 2 : K.solo ? 1 : 0} onPick={(i) => { setKind(i === 2 && !pressDue(g) ? 7 : [TOGETHER, ALONE, TALKS][i]![0]!); setLine(0); }} />
++      <Pick label="Film" value={K.n} note={K.d} onStep={(d) => { const k = chat ? TALKS : K.solo ? ALONE : TOGETHER; setKind(k[step(k.indexOf(kind), d, k.length)]!); setLine(0); }} />
+       {K.solo ? <Row m={m} fits={it.era.fits} value={who.id} onPick={setStar} /> : null}
+@@ -149,3 +165,3 @@ function NewClip({ id, onBack }: { id: number; onBack: () => void }) {
+       {all.length > 1 ? <Pick label="Song" value={it.soon ? `${c.song}, a first look` : c.song} onStep={(d) => setWhich(step(which, d, all.length))} /> : null}
+-      <Btn kind="main" onClick={() => setRes(act((d) => post(d, d.groups.find((q) => q.id === id)!, kind, who.id, line, which % all.length)))}>Post it</Btn>
++      <Btn kind="main" off={off} onClick={() => { if (chat) { wake(); setLive(act((d) => questions(d, g, kind === 6))); } else send(); }}>{off ? (kind === 6 ? "Next one with your next song" : "Next video next week") : chat ? `Start the ${K.n.toLowerCase()}` : "Post it"}</Btn>
+     </Screen>
+--- a/src/ui/Concept.tsx
++++ b/src/ui/Concept.tsx
+@@ -5,3 +5,3 @@ import { CONCEPTS, GENRES, TASTES } from "../game/data.ts";
+ import { front, nextEra, reconcept, styled, styleScore } from "../game/engine.ts";
+-import { Art, Btn, cast, Screen, Tabs } from "./kit.tsx";
++import { Art, Btn, cast, Screen, Tabs, useKeep } from "./kit.tsx";
+ import { mark3, useEra } from "./Make.tsx";
+@@ -16,8 +16,8 @@ export function ConceptRoom({ id, start = 0 }: { id: number; start?: number }) {
+   const out = !!g?.era.result;
+-  const [tab, setTab] = useState(out ? 0 : start);
+-  const [c, setC] = useState(() => (g ? (g.era.concept + Number(out)) % CONCEPTS.length : 0));
+-  const [taste, setTaste] = useState(1);
+-  const [cols, setCols] = useState(0);
+-  const [dye, setDye] = useState(false);
+-  const [seed, setSeed] = useState(() => 1 + s.week * 977 + id * 31);
++  const [tab, setTab] = useKeep("tab", out ? 0 : start);
++  const [c, setC] = useKeep("c", () => (g ? (g.era.concept + Number(out)) % CONCEPTS.length : 0));
++  const [taste, setTaste] = useKeep("taste", 1);
++  const [cols, setCols] = useKeep("cols", 0);
++  const [dye, setDye] = useKeep("dye", false);
++  const [seed, setSeed] = useKeep("seed", () => 1 + s.week * 977 + id * 31);
+   const [worn, setWorn] = useState("");
+@@ -71,3 +71,3 @@ export function ConceptRoom({ id, start = 0 }: { id: number; start?: number }) {
+         <>
+-          <div className="grid grid-cols-4 gap-1">{CONCEPTS.map((q, i) => <Btn key={q.n} on={i === c} onClick={() => { setC(i); setCols(0); }} className="flex-col gap-0.5! px-0.5! text-[11px]!"><Swatch cols={q.cols[0]!} />{q.n}</Btn>)}</div>
++          <div className="grid grid-cols-4 gap-1">{CONCEPTS.map((q, i) => <Btn key={q.n} on={i === c} onClick={() => { setC(i); setCols(0); }} className="flex-col gap-0.5! px-0.5! text-[0.6875rem]!"><Swatch cols={q.cols[0]!} />{q.n}</Btn>)}</div>
+           <p className="px-1 text-xs leading-tight text-muted">Suits {k.genres.map((q) => GENRES[q]!.n).join(", ")}. {k.genres.includes(s.trend) ? "One is in fashion now. " : ""}{out ? "A new song, dance and looks to shape." : same ? "" : "New clothes for everyone. Your song and dance stay."}</p>
+--- a/src/ui/Goods.tsx
++++ b/src/ui/Goods.tsx
+@@ -10,3 +10,3 @@ import { albumName, big, front, GOODS, goodsCost, type Group, launch, letter, le
+ import { LogoEdit } from "./Cast.tsx";
+-import { Art, Btn, cast, Colour, Field, Pick, room, Screen, step, Tabs } from "./kit.tsx";
++import { Art, Btn, cast, Colour, Field, Pick, room, Screen, step, Tabs, useKeep } from "./kit.tsx";
+ import { useEra } from "./Make.tsx";
+@@ -123,3 +123,3 @@ export function GoodsRoom({ id }: { id: number }) {
+   const { g, act, m, back } = useEra(id);
+-  const [tab, setTab] = useState(0);
++  const [tab, setTab] = useKeep("tab", 0);
+   if (!g) return null;
+@@ -216,5 +216,5 @@ export function Fans({ id }: { id: number }) {
+   const { g, act, m, back, s } = useEra(id);
+-  const [kind, setKind] = useState(0);
+-  const [weeks, setWeeks] = useState(3);
+-  const [text, setText] = useState("");
++  const [kind, setKind] = useKeep("kind", 0);
++  const [weeks, setWeeks] = useKeep("weeks", 3);
++  const [text, setText] = useKeep("text", "");
+   const [read, setRead] = useState(false);

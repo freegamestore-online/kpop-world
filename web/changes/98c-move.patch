@@ -1,0 +1,143 @@
+--- a/src/ui/Audition.tsx
++++ b/src/ui/Audition.tsx
+@@ -8,3 +8,3 @@ import { TUNES } from "../audio/sing.ts";
+ import { wake } from "../audio/synth.ts";
+-import { HELLO, TRAITS } from "../game/data.ts";
++import { TRAITS } from "../game/data.ts";
+ import { auditionFee, callBack, callNext, crowdFee, earlier, finish, hold, type Idol, LINE, type Line, lookOf, MAX_TRAINEES, pass, places, rate, rated, said, side, swapKind, won } from "../game/engine.ts";
+@@ -13,2 +13,4 @@ import { intro } from "../game/past.ts";
+ import { Age, Art, Btn, Face, GroupPick, Kinds, Screen, Stars, Tabs, useGame } from "./kit.tsx";
++import { hush, prepare, speak, speaking } from "../audio/speech.ts";
++import { hello, THIS, YES } from "../game/speech.ts";
+ import { acting, HALL, Louder, own, scratched, useTurn, Words } from "./Turn.tsx";
+@@ -55,3 +57,3 @@ function Invite() {
+ 
+-const hello = (i: Idol) => HELLO[i.id % HELLO.length]!.replace("{n}", i.n).replace("{a}", String(i.age)) + " " + intro(i);
++const first = (i: Idol) => [...hello(i), intro(i)];
+ /** Everything said so far, newest at the bottom, like a script. It starts as small as the first line and grows as you talk. Built from the bottom up, so the newest line stays in view when its size changes. */
+@@ -106,3 +108,4 @@ function Room({ who }: { who?: number }) {
+   const pick = (own(i.id).song + more) % TUNES.length;
+-  const wait = () => WALK - (performance.now() - since.current);
++  const hold = useRef(0);
++  const wait = () => Math.max(WALK - (performance.now() - since.current), hold.current - performance.now());
+   const run = useTurn(i, step, pick, round, wait);
+@@ -110,5 +113,8 @@ function Room({ who }: { who?: number }) {
+     if (step) return;
+-    const k = window.setTimeout(() => { spoke.current = performance.now(); }, Math.max(60, wait()) + 900);
+-    return () => window.clearTimeout(k);
+-  }, [i.id, step]);
++    // Hello comes after the bow, out loud. Someone you called back in from the board has said it before
++    const ms = Math.max(60, wait()) + (again ? 200 : 900);
++    const k = window.setTimeout(() => { spoke.current = performance.now(); }, ms);
++    if (!muted) void speak(wake(), i, again ? [] : first(i), ms);
++    return () => { window.clearTimeout(k); hush(); };
++  }, [i.id, step, muted]);
+   const key = `${i.id}${i.n}`;
+@@ -118,2 +124,3 @@ function Room({ who }: { who?: number }) {
+     spoke.current = performance.now();
++    if (!muted) void speak(wake(), i, [answer]);
+     act((d) => said(d, i.id, [0, you], [1, answer]));
+@@ -126,3 +133,7 @@ function Room({ who }: { who?: number }) {
+     const you = tab === 1 ? SING : DANCE;
+-    if (tab && !again && !step && !had.includes(you)) say(you, tab === 1 ? `Yes! This is ${TUNES[own(i.id).song]!.t}.` : "Yes! I made it up at home.");
++    if (tab && !again && !step && !had.includes(you)) {
++      // They answer first, and then start
++      hold.current = performance.now() + (muted ? 0 : 2400);
++      say(you, tab === 1 ? THIS(TUNES[own(i.id).song]!.t) : YES);
++    }
+   };
+@@ -140,6 +151,7 @@ function Room({ who }: { who?: number }) {
+   const marks = h.rate[i.id] ?? [];
+-  const lines: Line[] = [[1, hello(i)], ...(h.talk[i.id] ?? [])];
++  const lines: Line[] = [[1, first(i).join(" ")], ...(h.talk[i.id] ?? [])];
+   // Two at a time: one about them, and the song or dance they prepared until you have seen both
+   const left = open(i, had);
+-  const some = [0, 1].map((k) => left[(page * 2 + k) % left.length]!).map((q) => ({ say: q.say, on: () => say(q.say, q.a(i)) }));
++  const some = [0, 1].map((k) => left[(page * 2 + k) % left.length]!).map((q): { say: string; a?: string; on: () => void } => { const a = q.a(i); return { say: q.say, a, on: () => say(q.say, a) }; });
++  useEffect(() => { if (!muted && !step) prepare(wake(), i, left.length ? some.flatMap((q) => (q.a ? [q.a] : [])) : []); }, [i.id, step, page, had.length, muted]);
+   const turn = again ? 0 : !had.includes(SING) ? 1 : !had.includes(DANCE) ? 2 : 0;
+@@ -163,3 +175,3 @@ function Room({ who }: { who?: number }) {
+               const here = performance.now() - since.current;
+-              const talking = performance.now() - spoke.current < 1900 && spoke.current > 0;
++              const talking = speaking() || (performance.now() - spoke.current < 1900 && spoke.current > 0);
+               let pose: Pose = a?.pose ?? idle(t, i.id % 5);
+@@ -179,3 +191,3 @@ function Room({ who }: { who?: number }) {
+           {again ? null : <Kinds boys={h.boys} onPick={() => next(swapKind)} className="absolute right-2 bottom-2 shadow-lg" />}
+-          <Louder step={step} />
++          <Louder step={step || 1} />
+         </>
+@@ -236,5 +248,5 @@ function Board({ ids: all, setIds }: { ids: number[]; setIds: (v: number[]) => v
+               <Face d={lookOf(p)} mood={on ? "joy" : "smile"} c={on ? "#ffb0d3" : "#dfe6fb"} className="min-h-0 w-full flex-1" />
+-              {on ? <span className="absolute top-0.5 right-0.5 grid size-4 place-items-center rounded-full bg-accent text-[10px] text-paper">✓</span> : <Age i={p} />}
+-              <span className="w-full truncate px-0.5 text-center text-[11px] leading-tight font-bold">{p.n}</span>
+-              <span className={`w-full truncate text-center text-[11px] leading-tight font-bold ${n ? "text-star" : "text-muted"}`}>{n ? `★ ${n.toFixed(1)}` : "No stars"}</span>
++              {on ? <span className="absolute top-0.5 right-0.5 grid size-4 place-items-center rounded-full bg-accent text-[0.6875rem] text-paper">✓</span> : <Age i={p} />}
++              <span className="w-full truncate px-0.5 text-center text-[0.6875rem] leading-tight font-bold">{p.n}</span>
++              <span className={`w-full truncate text-center text-[0.6875rem] leading-tight font-bold ${n ? "text-star" : "text-muted"}`}>{n ? `★ ${n.toFixed(1)}` : "No stars"}</span>
+             </button>
+--- a/src/ui/Cast.tsx
++++ b/src/ui/Cast.tsx
+@@ -12,3 +12,3 @@ import { teamSet } from "../game/score.ts";
+ import { autoCoach, autoHeart, balance, bestCoach, canReopen, coachDay, cover, crew, type Draft, draft, type Idol, endRound, form, front, isFresh, launchCost, line, lookOf, mixTeams, mostly, openShow, pick, reopen, rnd, shift, side, SIZE, skipShow, startPractice, suggest, swapKind, type Song, type Team, TEAM_MAX, teamRange, who, won } from "../game/engine.ts";
+-import { Age, Art, Bar, Btn, cast, Colour, Face, Field, Kinds, Pages, Parts, Pick, room, Screen, step, Tabs, useGame } from "./kit.tsx";
++import { Age, Art, Bar, Btn, cast, Colour, Face, Field, Kinds, Pages, Parts, Pick, room, Screen, step, Tabs, useGame, useKeep } from "./kit.tsx";
+ 
+@@ -133,3 +133,5 @@ const fits = (tall: number) => {
+   const wide = window.matchMedia?.("(max-height:480px) and (min-width:540px), (min-width:900px)").matches;
+-  const n = Math.max(1, Math.floor((window.innerHeight - (wide ? 160 : 215)) / tall));
++  // Everything grows with the size of the letters, which are bigger on a tablet
++  const big = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
++  const n = Math.max(1, Math.floor((window.innerHeight / big - (wide ? 160 : 215)) / tall));
+   return wide ? 2 * n : Math.max(2, n);
+@@ -138,8 +140,8 @@ export function ShowFlow() {
+   const { s, act, back, go } = useGame();
+-  const [turn, setTurn] = useState(0);
+-  const [stage, setStage] = useState<"walk" | "marks" | "table">("walk");
+-  const [coach, setCoach] = useState<Record<number, number>>({});
++  const [turn, setTurn] = useKeep("turn", 0);
++  const [stage, setStage] = useKeep<"walk" | "marks" | "table">("stage", "walk");
++  const [coach, setCoach] = useKeep<Record<number, number>>("coach", {});
+   const [held, setHeld] = useState<number>();
+-  const [page, setPage] = useState(0);
+-  const [boys, setBoys] = useState(() => (s.last !== undefined && isFresh(s, s.last) ? s.last : isFresh(s, true) ? true : isFresh(s, false) ? false : mostly(s.trainees)));
++  const [page, setPage] = useKeep("page", 0);
++  const [boys, setBoys] = useKeep("boys", () => (s.last !== undefined && isFresh(s, s.last) ? s.last : isFresh(s, true) ? true : isFresh(s, false) ? false : mostly(s.trainees)));
+   const [sure, setSure] = useState(false);
+@@ -199,3 +201,3 @@ export function ShowFlow() {
+                       <Face d={lookOf(i)} c={tint(k)[1]} className="min-h-0 w-full flex-1" />
+-                      <span className="w-full truncate text-center text-[11px] font-bold">{i.n}</span>
++                      <span className="w-full truncate text-center text-[0.6875rem] font-bold">{i.n}</span>
+                     </button>
+@@ -234,3 +236,3 @@ export function ShowFlow() {
+                 <p className="mb-1 text-sm leading-tight"><b>Team {letter(k)}</b>, {COVER_SONGS[t.song]!.t}<span className="block text-xs text-muted">Needs {need.toLowerCase()}. Energy {Math.round(crew(s, t.ids).reduce((a, i) => a + i.en, 0) / Math.max(1, t.ids.length))}, mood {Math.round(t.mood)}.</span></p>
+-                <div className="mb-1 grid grid-cols-4 gap-1 text-center text-[11px] leading-tight text-muted">
++                <div className="mb-1 grid grid-cols-4 gap-1 text-center text-[0.6875rem] leading-tight text-muted">
+                   {t.learn.map((v, j) => <span key={COACHES[j]!.n}><b className="text-ink">{Math.round(v)}</b> {COACHES[j]!.n}</span>)}
+@@ -277,3 +279,3 @@ export function ShowFlow() {
+                   <Face d={lookOf(i)} mood="smile" c={tint(turn)[1]} className="min-h-0 w-full flex-1" />
+-                  <span className="w-full truncate text-center text-[11px] font-bold">{t.heart === i.id ? "♥ " : ""}{i.n}</span>
++                  <span className="w-full truncate text-center text-[0.6875rem] font-bold">{t.heart === i.id ? "♥ " : ""}{i.n}</span>
+                 </button>
+@@ -322,8 +324,10 @@ export function Form() {
+   const { s, act, back, home, go } = useGame();
+-  const [d, setD] = useState<Draft>(() => draft(structuredClone(s)));
+-  const [boys, setBoys] = useState(() => (s.show?.phase === "done" && isFresh(s, !!s.show.boys) ? !!s.show.boys : s.last !== undefined && isFresh(s, s.last) ? s.last : isFresh(s, true)));
++  // A line-up you were in the middle of is still there when you come back, unless the people have changed
++  const at = [s.week, s.show?.phase, s.groups.length, s.trainees.length].join("-");
++  const [d, setD] = useKeep<Draft>(`d${at}`, () => draft(structuredClone(s)));
++  const [boys, setBoys] = useKeep(`boys${at}`, () => (s.show?.phase === "done" && isFresh(s, !!s.show.boys) ? !!s.show.boys : s.last !== undefined && isFresh(s, s.last) ? s.last : isFresh(s, true)));
+   const pool = side(s, boys);
+-  const [size, setSize] = useState(Math.min(5, pool.length));
+-  const [page, setPage] = useState(0);
+-  const [sheet, setSheet] = useState(0);
++  const [size, setSize] = useKeep(`size${at}`, Math.min(5, pool.length));
++  const [page, setPage] = useKeep(`page${at}`, 0);
++  const [sheet, setSheet] = useKeep(`sheet${at}`, 0);
+   const m = crew(s, d.ids);
+@@ -352,4 +356,4 @@ export function Form() {
+               <Face d={lookOf(i)} c={on ? "#ff9cc8" : "#f3e6fb"} className="min-h-0 w-full flex-1" />
+-              <span className="w-full truncate text-center text-[11px] leading-tight font-bold">{i.n}</span>
+-              <span className="w-full truncate text-center text-[10px] leading-tight text-muted">{i.old ? "From before" : `${STATS[k]} ${Math.round(i.s[k]!)}`}</span>
++              <span className="w-full truncate text-center text-[0.6875rem] leading-tight font-bold">{i.n}</span>
++              <span className="w-full truncate text-center text-[0.6875rem] leading-tight text-muted">{i.old ? "From before" : `${STATS[k]} ${Math.round(i.s[k]!)}`}</span>
+             </button>
