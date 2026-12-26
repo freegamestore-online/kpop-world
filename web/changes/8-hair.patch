@@ -1,0 +1,26 @@
+--- a/scripts/make-cast.mjs
++++ b/scripts/make-cast.mjs
+@@ -323,3 +323,3 @@ function face(m, others) {
+ }
+-/** Hair, kept as separate locks so that a fringe can go with any back. "wisp" locks stick out at the sides and are never drawn. */
++/** Hair, kept as separate locks so that a fringe can go with any back. "wisp" locks stick out at the sides or on top and are never drawn. */
+ function hair(m, plain, grow = 1) {
+@@ -337,3 +337,3 @@ function hair(m, plain, grow = 1) {
+   // Cat ears and robot ears stay behind
+-  const p = part(m, 2, (mat, qi) => plain.test(mat) && !(m.name === "HairSample_Female" && qi < 6), { bare: true, ranges: ({ qi }) => { const l = low[qi]; if (m.name === "Sendagaya_Shino" && qi > 42) return "wisp"; return l.tail ? "tails" : l.bun ? "buns" : l.z > 0.045 && l.y > 0.035 && Math.abs(l.x) < 0.075 ? "fringe" : l.z > 0.0 && Math.abs(l.x) > 0.045 && l.y > -0.3 && l.y < 0.09 ? "side" : l.y < -0.12 ? "long" : "cap"; } });
++  const p = part(m, 2, (mat, qi) => plain.test(mat) && !(m.name === "HairSample_Female" && qi < 6), { bare: true, ranges: ({ qi }) => { const l = low[qi]; if ((m.name === "Sendagaya_Shino" && qi > 42) || (m.name === "Vivi" && l.y > 0.19)) return "wisp"; return l.tail ? "tails" : l.bun ? "buns" : l.z > 0.045 && l.y > 0.035 && Math.abs(l.x) < 0.075 ? "fringe" : l.z > 0.0 && Math.abs(l.x) > 0.045 && l.y > -0.3 && l.y < 0.09 ? "side" : l.y < -0.12 ? "long" : "cap"; } });
+   for (let i = 0; i < p.pos.length; i += 3) for (let k = 0; k < 3; k++) p.pos[i + k] = (p.pos[i + k] - h[k]) * HEADS[m.name] * grow;
+--- a/src/art/look.ts
++++ b/src/art/look.ts
+@@ -10,3 +10,3 @@ export const SKINS = ["#fdeadd", "#fbe0cf", "#f6d2bb", "#e9b896", "#d39c78"];
+ export const HAIRS = [
+-  "Long and straight", "Full fringe", "Loose waves", "Half-up ponytail", "Twin tails", "Airy fringe", "Princess cut", "Space buns",
++  "Long and straight", "Full fringe", "Loose waves", "Half-up ponytail", "Twin tails", "Airy fringe", "Princess cut", "Layered cut",
+   "Comma fringe", "Soft two block", "Middle part", "Wolf cut", "Swept back", "Soft perm", "Pixie", "Side braids",
+--- a/src/art/people.ts
++++ b/src/art/people.ts
+@@ -180,3 +180,3 @@ const STYLES: Record<number, { scalp?: boolean; locks: Lock[]; tip: number }> =
+   6: { locks: [["vic", ALL], ["shino", ["long"]]], tip: -0.3 },
+-  7: { scalp: true, locks: [["vivi", [...ALL, "buns"]], ["shino", ["long"]]], tip: -0.3 },
++  7: { scalp: true, locks: [["vivi", ALL], ["shino", ["long"]]], tip: -0.3 },
+   15: { scalp: true, locks: [["twin", ALL], ["braid", ["all"]]], tip: -0.25 },
