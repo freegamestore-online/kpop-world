@@ -1,0 +1,206 @@
+--- a/src/art/clip.ts
++++ b/src/art/clip.ts
+@@ -4,3 +4,3 @@ import { type C2, heart, lin, mix, puff } from "./kit.ts";
+ import type { Figure } from "./people.ts";
+-import { dance, idle, MOVES, singing } from "./pose.ts";
++import { blend, dance, idle, MOVES, singing } from "./pose.ts";
+ import { boards, city, plant, still, strip } from "./room.ts";
+@@ -77,4 +77,4 @@ function nook(x: C2, w: number, h: number, a: string) {
+ export function film(x: C2, w: number, h: number, dpr: number, t: number, beat: number, o: Film) {
+-  if (o.kind === 0) place(x, w, h, o.concept, o.cols);
+-  else if (o.kind === 1) mirrors(x, w, h);
++  if (o.kind === 0 || o.kind === 4) place(x, w, h, o.concept, o.cols);
++  else if (o.kind === 1 || o.kind === 5) mirrors(x, w, h);
+   else if (o.kind === 2) street(x, w, h, o.c1);
+@@ -87,3 +87,6 @@ export function film(x: C2, w: number, h: number, dpr: number, t: number, beat:
+     const move = MOVES[o.moves[Math.floor(b / 8) % o.moves.length]!]!;
+-    const pose = beat < 0 ? idle(t, 0) : o.kind === 2 ? dance(move, b) : singing(d.id, b, 0.6, t);
++    // A diary stops between two tries to catch some breath
++    const r = b % 24 - 16;
++    const rest = o.kind === 5 ? Math.max(0, Math.min(1, r / 1.5, (8 - r) / 1.5)) : 0;
++    const pose = beat < 0 ? idle(t, 0) : o.kind === 3 ? singing(d.id, b, 0.6, t) : blend(dance(move, b), idle(t, 0), rest * rest * (3 - 2 * rest));
+     const [px, py] = [w / 2, h * 0.94];
+--- a/src/art/pose.ts
++++ b/src/art/pose.ts
+@@ -36,3 +36,3 @@ export function slip(id: number, block: number, skill: number): Slip {
+ const hump = (v: number, a: number, b: number, c: number, d: number) => ease((v - a) / (b - a)) * (1 - ease((v - c) / (d - c)));
+-const blend = (p: Pose, q: Pose, k: number): Pose => { if (k < 0.001) return p; const o = { ...p }; for (const n of Object.keys(p) as (keyof Pose)[]) o[n] = p[n] + (q[n] - p[n]) * k; return o; };
++export const blend = (p: Pose, q: Pose, k: number): Pose => { if (k < 0.001) return p; const o = { ...p }; for (const n of Object.keys(p) as (keyof Pose)[]) o[n] = p[n] + (q[n] - p[n]) * k; return o; };
+ /** A slip as it looks from the seats. `f` is where we are in the eight counts, `step` how far the dancer strays to the side. */
+--- a/src/game/clips.ts
++++ b/src/game/clips.ts
+@@ -2,4 +2,5 @@
+ import { clamp, type Era, type Group, int, mean, rnd, shuffle, type State } from "./core.ts";
+-import { present } from "./practice.ts";
++import { present, TIRED } from "./practice.ts";
+ import { rank, say } from "./groups.ts";
++import { crew } from "./people.ts";
+ import { danceScore, songScore } from "./score.ts";
+@@ -8,11 +9,18 @@ import { danceScore, songScore } from "./score.ts";
+ export const APP = "Clipini";
+-export type Clip = { id: number; week: number; song: string; /** A song that is not out yet. */ soon?: boolean; kind: number; star: number; line: number; score: number; likes: number; up: number; hot?: boolean; notes: [string, string][] };
+-/** What to film. `solo` clips follow one member, `k` is the skill that carries them. */
+-export const KINDS: { n: string; d: string; solo: boolean; k: 0 | 1; lines: string[] }[] = [
++export type Clip = { id: number; week: number; song: string; /** A song that is not out yet. */ soon?: boolean; kind: number; star: number; line: number; score: number; likes: number; up: number; hot?: boolean; /** Posted by the member, not filmed by you. */ own?: boolean; notes: [string, string][] };
++/** What to film. `solo` clips follow one member, `k` is the skill that carries them. The first three `lines` are yours to pick, `own` ones are what members write themselves. */
++export const KINDS: { n: string; d: string; solo: boolean; k: 0 | 1; lines: string[]; own?: string[] }[] = [
+   { n: "Dance video", d: "The whole group in the set of your concept", solo: false, k: 1, lines: ["{song}, all the way through", "We learned this one in a week", "Watch the last eight counts"] },
+   { n: "Practice video", d: "The whole group in front of the mirror", solo: false, k: 1, lines: ["Straight from the practice room", "One more time before dinner", "Can you spot the hard part?"] },
+-  { n: "Dance challenge", d: "One member shows a part that fans can learn", solo: true, k: 1, lines: ["Try the {song} challenge", "Four moves, your turn", "Learn it with {name}"] },
+-  { n: "Singing clip", d: "One member sings a part by the window", solo: true, k: 0, lines: ["{name} sings {song}", "Just a voice and a window", "Sing it with me"] },
++  { n: "Dance challenge", d: "One member shows a part that fans can learn", solo: true, k: 1, lines: ["Try the {song} challenge", "Four moves, your turn", "Learn it with {name}"], own: ["I made this one easier, try it with me", "My favourite part of {song}", "Slow first, then with the music"] },
++  { n: "Singing clip", d: "One member sings a part by the window", solo: true, k: 0, lines: ["{name} sings {song}", "Just a voice and a window", "Sing it with me"], own: ["I could not stop humming {song}", "Warming up before vocal class", "One take, so be nice"] },
++  { n: "Solo dance", d: "One member dances alone on the set of your concept", solo: true, k: 1, lines: ["{name} dances {song}", "Only {name}, only one take", "All eyes on the footwork"], own: ["I tried {song} on my own", "Same dance, a little more me", "Third try, and I am keeping it"] },
++  { n: "Practice diary", d: "One member shows how practice is going", solo: true, k: 1, lines: ["A day of practice with {name}", "{name} after the last class", "One week later, spot the difference"], own: ["Practice diary, day 12", "I finally got that turn right", "What I learned from my vocal coach today"] },
+ ];
+ export const POSTS = 2;
++/** How many videos stay in the app. */
++const KEEP = 12;
++/** Kinds with one member, and the ones with everyone. */
++export const ALONE = KINDS.flatMap((k, i) => (k.solo ? [i] : []));
++export const TOGETHER = KINDS.flatMap((k, i) => (k.solo ? [] : [i]));
+ const FANS = ["minttea_07", "starlight.dori", "nightbus22", "haneul_days", "paperplane", "lightstick4u", "moka.bread", "encore_club", "rainyseoul", "tuna.and.rice", "onebeatlate", "blue.umbrella"];
+@@ -25,3 +33,3 @@ const SOON = ["Wait, is this a new song?", "When does {song} come out?", "I need
+ export const feed = (g: Group): Clip[] => g.feed ?? [];
+-export const posted = (s: State, g: Group) => feed(g).filter((c) => c.week === s.week).length;
++export const posted = (s: State, g: Group) => feed(g).filter((c) => c.week === s.week && !c.own).length;
+ /** The songs a group can film: the one that is out, and the next one as a first look. */
+@@ -32,5 +40,8 @@ export function songs(g: Group): { era: Era; soon: boolean }[] {
+ const fill = (t: string, g: Group, song: string, name: string) => t.replaceAll("{song}", song).replaceAll("{group}", g.name).replaceAll("{name}", name);
+-export const caption = (g: Group, c: Pick<Clip, "kind" | "line" | "song">, name: string) => fill(KINDS[c.kind]!.lines[c.line]!, g, c.song, name);
+-/** Put a video up. Fans see it at once. `at` is the song's place in `songs`. */
+-export function post(s: State, g: Group, kind: number, star: number, line: number, at = 0): Clip | undefined {
++export const caption = (g: Group, c: Pick<Clip, "kind" | "line" | "song">, name: string) => {
++  const K = KINDS[c.kind]!;
++  return fill([...K.lines, ...(K.own ?? [])][c.line] ?? K.lines[0]!, g, c.song, name);
++};
++/** Put a video up. Fans see it at once. `at` is the song's place in `songs`, `own` means a member posted it. */
++export function post(s: State, g: Group, kind: number, star: number, line: number, at = 0, own = false): Clip | undefined {
+   const it = songs(g)[at];
+@@ -38,6 +49,6 @@ export function post(s: State, g: Group, kind: number, star: number, line: numbe
+   const who = m.find((i) => i.id === star) ?? m[0];
+-  if (!it || !who || posted(s, g) >= POSTS) return;
++  if (!it || !who || (!own && posted(s, g) >= POSTS)) return;
+   const { era, soon } = it;
+   const K = KINDS[kind]!;
+-  const last = feed(g)[0];
++  const last = feed(g).find((c) => !c.own);
+   const cast = K.solo ? [who] : m;
+@@ -45,3 +56,3 @@ export function post(s: State, g: Group, kind: number, star: number, line: numbe
+   const tired = Math.max(0, 55 - mean(cast.map((i) => i.en))) * 0.4;
+-  const score = Math.round(clamp(mean(cast.map((i) => i.s[K.k])) * 0.5 + mean(cast.map((i) => i.s[3])) * 0.15 + work * 0.3 + (era.song.genre === s.trend ? 9 : 0) + (last?.kind === kind ? -9 : 3) - tired + int(s, -7, 10)));
++  const score = Math.round(clamp(mean(cast.map((i) => i.s[K.k])) * 0.5 + mean(cast.map((i) => i.s[3])) * 0.15 + work * 0.3 + (era.song.genre === s.trend ? 9 : 0) + (last?.kind === kind && !own ? -9 : 3) - tired - (own ? 6 : 0) + int(s, -7, 10)));
+   const again = feed(g).filter((c) => c.hot && c.song === era.song.title).length;
+@@ -49,4 +60,4 @@ export function post(s: State, g: Group, kind: number, star: number, line: numbe
+   const hot = score >= 68 + again * 7;
+-  const seen = (120 + g.fans * 0.11) * (0.35 + (score / 62) ** 2) * (0.85 + rnd(s) * 0.3);
+-  const likes = Math.round(hot ? seen * 1.6 + 26000 + (score - 60) * 1500 + rnd(s) * 6000 : seen);
++  const seen = (120 + g.fans * 0.11) * (0.35 + (score / 62) ** 2) * (0.85 + rnd(s) * 0.3) * (own ? 0.45 : 1);
++  const likes = Math.round(hot ? seen * 1.6 + (own ? 9000 : 26000) + (score - 60) * 1500 + rnd(s) * 6000 : seen);
+   const pool = [...(score >= 50 ? [...GOOD, ...(K.k ? DANCE : SING)] : MEH), ...(soon ? SOON : [])];
+@@ -54,8 +65,8 @@ export function post(s: State, g: Group, kind: number, star: number, line: numbe
+   const notes = shuffle(s, pool).slice(0, 3).map((t, i): [string, string] => [names[i]!, fill(t, g, era.song.title, who.n)]);
+-  const c: Clip = { id: s.next++, week: s.week, song: era.song.title, soon: soon || undefined, kind, star: who.id, line, score, likes, up: likes, hot: hot || undefined, notes };
+-  g.feed = [c, ...feed(g)].slice(0, 9);
+-  g.fans += Math.round(hot ? 400 + g.fans * 0.04 : Math.max(0, score - 25) * (1 + Math.sqrt(g.fans) * 0.03));
+-  if (score >= 60) g.love = clamp(g.love + 2);
+-  for (const i of cast) i.en = clamp(i.en - 4);
+-  if (soon) era.buzz = Math.min(12, (era.buzz ?? 0) + (hot ? 6 : score >= 50 ? 2 : 1));
++  const c: Clip = { id: s.next++, week: s.week, song: era.song.title, soon: soon || undefined, kind, star: who.id, line, score, likes, up: likes, hot: hot || undefined, own: own || undefined, notes };
++  g.feed = [c, ...feed(g)].slice(0, KEEP);
++  g.fans += Math.round((own ? 0.4 : 1) * (hot ? 400 + g.fans * 0.04 : Math.max(0, score - 25) * (1 + Math.sqrt(g.fans) * 0.03)));
++  if (score >= 60 && !own) g.love = clamp(g.love + 2);
++  if (!own) for (const i of cast) i.en = clamp(i.en - 4);
++  if (soon) era.buzz = Math.min(12, (era.buzz ?? 0) + (own ? 1 : hot ? 6 : score >= 50 ? 2 : 1));
+   else if (hot) {
+@@ -65,6 +76,20 @@ export function post(s: State, g: Group, kind: number, star: number, line: numbe
+   }
+-  if (hot) say(s, `${era.song.title} by ${g.name} is trending on ${APP}.`);
+-  g.log = [`Week ${s.week}: a ${K.n.toLowerCase()}, ${likes.toLocaleString("en")} likes.`, ...g.log].slice(0, 8);
++  if (hot) say(s, `${era.song.title} by ${g.name} is trending on ${APP}${own ? `, thanks to a video ${who.n} posted` : ""}.`);
++  g.log = [`Week ${s.week}: ${own ? `${who.n} posted a` : "a"} ${K.n.toLowerCase()}, ${likes.toLocaleString("en")} likes.`, ...g.log].slice(0, 8);
+   return c;
+ }
++/** Members post by themselves too: about one or two a week in each group, never someone who is tired or away. */
++export function ownClips(s: State, g: Group): Clip[] {
++  const just = feed(g).find((c) => c.own)?.star;
++  const who = shuffle(s, present(s, g).filter((i) => i.en >= TIRED && i.id !== just));
++  const n = Math.min(who.length, rnd(s) < 0.15 ? 0 : rnd(s) < 0.6 ? 1 : 2);
++  const at = songs(g).length - 1;
++  const early = songs(g)[at]!.soon;
++  return who.slice(0, n).flatMap((i) => {
++    // Until the first song is out there are only practice diaries. After that, people show what they do best a bit more often
++    const can = early ? [5] : i.s[0] > i.s[1] ? [3, 3, 5, 4, 2] : [4, 2, 5, 4, 3];
++    const c = post(s, g, can[int(s, 0, can.length - 1)]!, i.id, 3 + int(s, 0, 2), at, true);
++    return c ? [c] : [];
++  });
++}
+ /** Older videos still collect likes, a little less every week. */
+@@ -77,3 +102,4 @@ export function clipsWeek(s: State, g: Group): string[] {
+   }
+-  return sum > 100 ? [`${g.name}'s videos got ${sum.toLocaleString("en")} more likes on ${APP}.`] : [];
++  const mine = ownClips(s, g).map((c) => `${crew(s, [c.star])[0]?.n ?? g.name} posted a ${KINDS[c.kind]!.n.toLowerCase()} on ${APP}.`);
++  return sum > 100 ? [`${g.name}'s videos got ${sum.toLocaleString("en")} more likes on ${APP}.`, ...mine] : mine;
+ }
+--- a/src/game/engine.ts
++++ b/src/game/engine.ts
+@@ -9,3 +9,3 @@ export * from "./brands.ts";
+ export * from "./deals.ts";
+-export { APP, caption, type Clip, clipsWeek, feed, fresh, KINDS, place as chartPlace, post, posted, POSTS, songs, trending } from "./clips.ts";
++export { ALONE, APP, caption, type Clip, clipsWeek, feed, fresh, KINDS, ownClips, place as chartPlace, post, posted, POSTS, songs, TOGETHER, trending } from "./clips.ts";
+ export { awayText, benched, decide, FAULTS, getUp, goThrough, isAway, NOTES, open as openFaults, parts as sungBy, practiceWeek, present, rehearsal, rehearsed, rehearse, sitOut, tell, undecided, waiting } from "./practice.ts";
+--- a/src/ui/Clips.tsx
++++ b/src/ui/Clips.tsx
+@@ -5,3 +5,3 @@ import { type Player, play, sections, stop } from "../audio/synth.ts";
+ import { CONCEPTS } from "../game/data.ts";
+-import { APP, big, caption, chartPlace, type Clip, crew, feed, fresh, front, type Group, KINDS, post, posted, POSTS, present, type Song, songs, trending } from "../game/engine.ts";
++import { ALONE, APP, big, caption, chartPlace, type Clip, crew, feed, fresh, front, type Group, KINDS, post, posted, POSTS, present, type Song, songs, TOGETHER, trending } from "../game/engine.ts";
+ import { useQuiet } from "./Cast.tsx";
+@@ -12,3 +12,3 @@ type Crew = ReturnType<typeof crew>;
+ /** A video that plays on its own, with sound when you ask for it. */
+-function Video({ g, m, c, song, burst }: { g: Group; m: Crew; c: Pick<Clip, "kind" | "star" | "line" | "song">; song?: Song; burst: number }) {
++function Video({ g, m, c, song, burst }: { g: Group; m: Crew; c: Pick<Clip, "kind" | "star" | "line" | "song" | "own">; song?: Song; burst: number }) {
+   const { muted } = useGame();
+@@ -22,3 +22,4 @@ function Video({ g, m, c, song, burst }: { g: Group; m: Crew; c: Pick<Clip, "kin
+   const o = useMemo<Film>(() => {
+-    const people = cast(front(m, g.leader), era.fits);
++    // A diary is filmed in everyday clothes
++    const people = cast(front(m, g.leader), c.kind === 5 ? undefined : era.fits);
+     return { kind: c.kind, cast: people, star: who.id, moves: era.moves, form: era.form, concept: era.concept, cols: CONCEPTS[era.concept]!.cols[0]!, lines: solo ? [] : lines(own.parts, sections(false), people.length), c1: g.c1, c2: g.c2 };
+@@ -45,3 +46,3 @@ function Video({ g, m, c, song, burst }: { g: Group; m: Crew; c: Pick<Clip, "kin
+       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent px-3 pt-8 pb-2 text-white">
+-        <b className="block text-sm">{g.name}</b>
++        <b className="block text-sm">{c.own ? `${who.n} from ${g.name}` : g.name}</b>
+         <span className="block text-xs">{caption(g, c, who.n)}</span>
+@@ -62,7 +63,8 @@ export function Clips({ id }: { id: number }) {
+   const m = present(s, g);
+-  const list = feed(g);
++  const all = feed(g);
++  const list = tab === 1 ? all.filter((q) => KINDS[q.kind]!.solo) : all;
+   if (make) return <NewClip id={id} onBack={() => { setMake(false); setAt(0); }} />;
+   const c = list[at % Math.max(1, list.length)];
+-  const tabs = <Tabs list={["Our videos", "Trending songs"]} value={tab} onPick={setTab} />;
+-  if (tab) return (
++  const tabs = <Tabs list={["All videos", "By one member", "Trending"]} value={tab} onPick={(i) => { setTab(i); setAt(0); }} />;
++  if (tab === 2) return (
+     <Screen title={`${APP}: trending`} sub="The songs in the most videos this week" onBack={back}>
+@@ -84,3 +86,3 @@ export function Clips({ id }: { id: number }) {
+   return (
+-    <Screen title={`${APP}: ${g.name}`} sub={list.length ? `${big(list.reduce((n, q) => n + q.likes, 0))} likes, ${list.length} ${list.length === 1 ? "video" : "videos"}` : "No videos yet"} onBack={back} art={c ? <Video g={g} m={m} c={c} burst={fresh(s, c) ? 12 : 4} /> : undefined}>
++    <Screen title={`${APP}: ${g.name}`} sub={all.length ? `${big(all.reduce((n, q) => n + q.likes, 0))} likes, ${all.length} ${all.length === 1 ? "video" : "videos"}` : "No videos yet"} onBack={back} art={c ? <Video g={g} m={m} c={c} burst={fresh(s, c) ? 12 : 4} /> : undefined}>
+       {tabs}
+@@ -88,6 +90,6 @@ export function Clips({ id }: { id: number }) {
+         <>
+-          <Pick label={`${KINDS[c.kind]!.n}, week ${c.week}${list.length > 1 ? `, ${(at % list.length) + 1} of ${list.length}` : ""}`} value={<Heart n={c.likes.toLocaleString("en")} />} note={`${fresh(s, c) ? `${c.song} is trending` : c.song}${c.soon ? ", a first look" : spot ? `, number ${spot} on the song chart` : ""}`} onStep={(d) => setAt(step(at % list.length, d, list.length))} />
++          <Pick label={`${KINDS[c.kind]!.n}${c.own ? ` by ${m.find((i) => i.id === c.star)?.n ?? "a member"}` : ""}, week ${c.week}${list.length > 1 ? `, ${(at % list.length) + 1} of ${list.length}` : ""}`} value={<Heart n={c.likes.toLocaleString("en")} />} note={`${fresh(s, c) ? `${c.song} is trending` : c.song}${c.soon ? ", a first look" : spot ? `, number ${spot} on the song chart` : ""}`} onStep={(d) => setAt(step(at % list.length, d, list.length))} />
+           <Notes c={c} />
+         </>
+-      ) : <p className="rounded-2xl bg-panel p-3 text-sm">Film the group and post it here. Fans in the game like it and write under it, and if it takes off, the song trends.</p>}
++      ) : <p className="rounded-2xl bg-panel p-3 text-sm">{tab ? "Film one member alone, or wait a week: members post videos of their own here too." : "Film the group or one member and post it here. Members post by themselves as the weeks go by. If a video takes off, its song trends."}</p>}
+       <Btn kind="main" off={!left} onClick={() => setMake(true)}>{left ? "Post a new video" : "Next video next week"}</Btn>
+@@ -141,3 +143,4 @@ function NewClip({ id, onBack }: { id: number; onBack: () => void }) {
+     <Screen title="New video" sub={it.soon ? `A first look at ${c.song}` : c.song} onBack={onBack} art={<Video g={g} m={m} c={c} burst={0} />}>
+-      <Pick label="Film" value={K.n} note={K.d} onStep={(d) => { setKind(step(kind, d, KINDS.length)); setLine(0); }} />
++      <Tabs list={["Whole group", "One member"]} value={K.solo ? 1 : 0} onPick={(i) => { setKind((i ? ALONE : TOGETHER)[0]!); setLine(0); }} />
++      <Pick label="Film" value={K.n} note={K.d} onStep={(d) => { const k = K.solo ? ALONE : TOGETHER; setKind(k[step(k.indexOf(kind), d, k.length)]!); setLine(0); }} />
+       {K.solo ? <Row m={m} fits={it.era.fits} value={who.id} onPick={setStar} /> : null}
