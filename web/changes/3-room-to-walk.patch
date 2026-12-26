@@ -1,0 +1,114 @@
+--- a/src/art/practice.ts
++++ b/src/art/practice.ts
+@@ -47,2 +47,38 @@ export function settle(e: Eye, others: { x: number; z: number }[]): Eye {
+ 
++/** The way you mean to go when you walk over to someone. Whoever stands in it steps aside. */
++export type Lane = { id: number; x: number; z: number; tx: number; tz: number };
++const ASIDE = NEAR + 0.2;
++export function aside(p: { x: number; z: number }, l: Lane): { x: number; z: number } {
++  const [dx, dz] = [l.tx - l.x, l.tz - l.z];
++  const far = Math.hypot(dx, dz);
++  if (far < NEAR + 0.3) return p;
++  const [ux, uz] = [dx / far, dz / far];
++  const along = (p.x - l.x) * ux + (p.z - l.z) * uz;
++  const side = (p.x - l.x) * uz - (p.z - l.z) * ux;
++  if (along < -0.4 || along > far + 0.4 || Math.abs(side) > 3) return p;
++  // Those further out move less, so nobody ends up in the same place
++  const to = (way: number) => {
++    const by = way * (ASIDE + Math.abs(side) * (1 - ASIDE / 3)) - side;
++    return { x: Math.max(0.5 - WIDE, Math.min(WIDE - 1.2, p.x + uz * by)), z: Math.max(0.5, Math.min(DEEP - 0.6, p.z - ux * by)) };
++  };
++  const clear = (q: { x: number; z: number }) => Math.abs((q.x - l.x) * uz - (q.z - l.z) * ux);
++  const [a, b] = [to(side < 0 ? -1 : 1), to(side < 0 ? 1 : -1)];
++  return clear(a) >= NEAR || clear(a) >= clear(b) ? a : b;
++}
++/** One step towards a place, going round whoever is still in the way. */
++export function toward(e: { x: number; z: number }, gx: number, gz: number, by: number, others: { x: number; z: number }[]): { x: number; z: number } {
++  const far = Math.hypot(gx - e.x, gz - e.z) || 1;
++  let [ux, uz] = [(gx - e.x) / far, (gz - e.z) / far];
++  for (const o of others) {
++    const [ox, oz] = [o.x - e.x, o.z - e.z];
++    const along = ox * ux + oz * uz;
++    const side = ox * uz - oz * ux;
++    if (along <= 0 || along > far || Math.abs(side) >= NEAR || Math.hypot(ox, oz) > NEAR + 0.12) continue;
++    const d = Math.hypot(ox, oz);
++    const way = side > 0 ? -1 : 1;
++    [ux, uz] = [(oz / d) * way, (-ox / d) * way];
++  }
++  return { x: e.x + ux * by, z: e.z + uz * by };
++}
++
+ /** The same pose as a mirror shows it. */
+@@ -58,3 +94,3 @@ const near = (id: number, a: number) => {
+ };
+-/** On a slow machine the people in the mirrors are left out. */
++/** On a slow machine the mirrors show only you and the two people nearest the glass. */
+ let [cost, looks] = [0, 0];
+@@ -224,4 +260,5 @@ export function practice(x: C2, w: number, h: number, dpr: number, t: number, e:
+     room();
+-    if (looks < 20 || cost / looks < 45) {
+-      const list = place(o.me ? [...bodies, o.me] : bodies);
++    {
++      const seen = looks < 20 || cost / looks < 45 ? bodies : [...bodies].sort((a, b) => b.z - a.z).slice(0, 2);
++      const list = place(o.me ? [...seen, o.me] : seen);
+       shadows(list);
+--- a/src/ui/Practice.tsx
++++ b/src/ui/Practice.tsx
+@@ -4,3 +4,3 @@ import type { Pose } from "../art/look.ts";
+ import { idle, singing, walk } from "../art/pose.ts";
+-import { type Body, dressed, type Eye, type Hit, NEAR, practice, seat, settle, sit, YOU } from "../art/practice.ts";
++import { aside as makeWay, type Body, dressed, type Eye, type Hit, type Lane, NEAR, practice, seat, settle, sit, toward, YOU } from "../art/practice.ts";
+ import { lines, plan, troupe } from "../art/troupe.ts";
+@@ -50,2 +50,3 @@ export function Practice({ id }: { id: number }) {
+   const goal = useRef<{ id?: number; x?: number; z?: number; yaw?: number } | undefined>(undefined);
++  const lane = useRef<Lane | undefined>(undefined);
+   const stick = useRef({ x: 0, y: 0 });
+@@ -142,2 +143,3 @@ export function Practice({ id }: { id: number }) {
+     setAt(0);
++    lane.current = undefined;
+     setOne(0);
+@@ -145,4 +147,5 @@ export function Practice({ id }: { id: number }) {
+     // For a dance you stand by the mirrors, where a coach does, so you see their faces
+-    goal.current = kind === 1 ? undefined : { x: 0, z: 2.2, yaw: 0 };
+-    if (kind === 1) eye.current = { x: 0, z: 6.95, yaw: Math.PI };
++    goal.current = undefined;
++    // For singing you stand at the back, and each singer steps forward to you
++    eye.current = kind === 1 ? { x: 0, z: 6.95, yaw: Math.PI } : { x: 0, z: 0.7, yaw: 0 };
+     setRun({ kind, key: performance.now(), who: front(up, g.leader).map((q) => q.id), at: performance.now() });
+@@ -152,2 +155,3 @@ export function Practice({ id }: { id: number }) {
+     if (!run) goal.current = { id: who };
++    lane.current = undefined;
+   };
+@@ -179,2 +183,8 @@ export function Practice({ id }: { id: number }) {
+     let [sat, k] = [0, 0];
++    // Walking over to someone: the others step out of the way
++    const meet = run ? undefined : goal.current?.id;
++    const them = meet === undefined ? undefined : spots.current.get(meet);
++    if (them && lane.current?.id !== meet) lane.current = { id: meet!, x: you.x, z: you.z, tx: them.x, tz: them.z };
++    if (them && lane.current && Math.hypot(them.x - lane.current.tx, them.z - lane.current.tz) > 0.8) lane.current = { id: meet!, x: you.x, z: you.z, tx: them.x, tz: them.z };
++    if (!at || run) lane.current = undefined;
+     const bodies: Body[] = here.map((q, n) => {
+@@ -182,3 +192,5 @@ export function Practice({ id }: { id: number }) {
+       const d = set.find((v) => v.id === q.id);
+-      const to = low ? seat(sat++) : d ? { x: (-d.x / 400) * 1.75 / wide, z: Math.max(1, Math.min(4.3, 2.7 - (d.z / 400) * 1.2)) } : stand(k++, up.length);
++      const calls = run?.kind === 2 && !low;
++      const own = calls ? stand(k++, up.length) : { x: 0, z: 0 };
++      const to = calls ? (singerNow?.id === q.id ? { x: 0, z: 2.75 } : { x: own.x + 0.4, z: own.z + 1.5 }) : low ? seat(sat++) : d ? { x: (-d.x / 400) * 1.75 / wide, z: Math.max(1, Math.min(4.3, 2.7 - (d.z / 400) * 1.2)) } : lane.current && lane.current.id !== q.id ? makeWay(stand(k++, up.length), lane.current) : stand(k++, up.length);
+       const v = spots.current.get(q.id) ?? { x: to.x, z: to.z, face: low ? -Math.PI / 2 : Math.PI, low };
+@@ -201,2 +213,9 @@ export function Practice({ id }: { id: number }) {
+         v.z += (dz / far) * go;
++        // Nobody walks through anybody else
++        for (const [other, o] of spots.current) {
++          const d = Math.hypot(v.x - o.x, v.z - o.z);
++          if (other === q.id || d > 0.55 || d < 0.01) continue;
++          v.x += ((v.x - o.x) / d) * (0.55 - d) * Math.min(1, dt * 8);
++          v.z += ((v.z - o.z) / d) * (0.55 - d) * Math.min(1, dt * 8);
++        }
+         v.face = turnTo(v.face, Math.atan2(dx, dz), dt * 8);
+@@ -235,5 +254,3 @@ export function Practice({ id }: { id: number }) {
+       if (far > until) {
+-        const f = Math.min(far - until, dt * 2.4) / far;
+-        you.x += dx * f;
+-        you.z += dz * f;
++        Object.assign(you, toward(you, gx, gz, Math.min(far - until, dt * 2.4), bodies.filter((q) => q.d.id !== target.id)));
+         walks = true;
