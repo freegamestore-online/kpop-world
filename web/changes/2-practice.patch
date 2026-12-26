@@ -1,0 +1,282 @@
+--- a/src/art/soft.ts
++++ b/src/art/soft.ts
+@@ -241,3 +241,3 @@ export class Soft {
+       if (K >= 1 && K < 3) {
+-        if (ax > X[0]! || Ry < X[1]! || Ry > X[2]! + (X[2]! > 1.05 && ax >= 0.125 ? 0.3 : 0)) return false;
++        if (ax > X[0]! || Ry < X[1]! || Ry > X[2]! + (X[2]! > 1.05 && ax >= (X[2]! > 1.36 ? 0.142 : 0.124) ? 0.3 : 0)) return false;
+         if (X[3]! > 0 && Rz > 0 && ax < X[3]! * (0.35 + 0.65 * smooth(X[2]! - 0.02, X[2]! - 0.25, Ry)) + Y[3]! * max(0, 0.95 - Ry)) return false;
+--- a/src/art/stage.ts
++++ b/src/art/stage.ts
+@@ -7,2 +7,3 @@ import type { Figure, Person } from "./people.ts";
+ import { idle, slots, posed } from "./pose.ts";
++import type { Fault } from "../game/core.ts";
+ import { type Line, plan, troupe } from "./troupe.ts";
+@@ -24,3 +25,3 @@ export type Show = {
+   /** How well each one dances, from 0 to 1. With it, weak dancers slip up. */
+-  skill?: number[];
++  skill?: number[] | Fault[];
+   /** Which time they perform it, so the slips aren't the same again. */
+--- a/src/audio/boyVoice.ts
++++ b/src/audio/boyVoice.ts
+@@ -18,3 +18,3 @@ mZenjHmHepijnAepholfevhZk6e2hWjte9ipk5fDh2kXfLkYmsfQjAnAfSiPlrfThvmGfXivoFfZhwjj
+ hVkOfpjZnhfsiYmpfxkCqKfzjdmGfzismFf6i_nAf7kPoYgEiLkRgSj4nkgWiPlXgYjGnagajloHgdjHmAgfkxpegsjaozEk
+-gwjWm-gyiiymlgzkXn-g3kGnWg8isl5hJjLlbhKlBqchKkGoRhPjenxhQirkShZjsmshZj7o3hlkQnlhmk_pEiDlAoKiKkQoX
++gwjWm-gyiymlgzkXn-g3kGnWg8isl5hJjLlbhKlBqchKkGoRhPjenxhQirkShZjsmshZj7o3hlkQnlhmk_pEiDlAoKiKkQoX
+ oIiXlrotifk1pTimmDpfi4lMoni8nhponHrHxroRr7wDoivLxapWsqwqpYsAxjpnsd0Hp7s6yeqBttxpqDsuwuqNtOz-qPp5
+--- a/src/game/chat.ts
++++ b/src/game/chat.ts
+@@ -1,37 +1,23 @@
+-// Talking with members in the practice room. Everything is written here, and nothing you type leaves your device.
++// Talking with members in the practice room.
+ import type { Idol } from "./core.ts";
+-import { answer, reply } from "./reply.ts";
+-import { notice as warn, type weigh } from "./talk.ts";
+ import { TIRED } from "./practice.ts";
+ 
+-export const notice = (why: string) => warn(why).replace("the audition, like singing, dancing or teamwork", "practice, like singing, dancing or teamwork");
+ const HARD = ["", "The count into the first move. I wait for the others.", "The turn before the chorus. I mix up left and right.", "The part after the chorus. My head goes empty there.", "The quick turn. I lose my balance a little.", "The first note. I'm not sure I hit it.", "Looking up. I still read the words in my head."];
+-type Ask = { q: string; say: string; a: (i: Idol, fault: number, k: number) => string };
++type Ask = { say: string; a: (i: Idol, fault: number, k: number) => string };
+ const one = (i: Idol, k: number, list: string[]) => list[(i.id + k) % list.length]!;
+-/** The questions on the buttons. */
++/** The questions you can tap, a few at a time. */
+ export const QUESTIONS: Ask[] = [
+-  { q: "How are you?", say: "How are you doing?", a: (i) => (i.en < TIRED ? "Pretty tired. I'd like to sit for a while." : i.en < 55 ? "A bit out of breath, but good." : "Good! I'm ready to go again.") },
+-  { q: "Hard part?", say: "Which part is the hardest for you?", a: (i, f) => HARD[f] || one(i, 0, ["Honestly, nothing now. I went over it so many times.", "It was the chorus, but I've got it now.", "Keeping my face relaxed while I count."]) },
+-  { q: "New song?", say: "What do you think of the new song?", a: (i, _, k) => one(i, k, ["The chorus stays in my head all day.", "I like it more every time we run it.", "It suits us. I can already hear the fans singing.", "The beat makes the steps easy to remember."]) },
+-  { q: "Teamwork?", say: "How is it going with the others?", a: (i, _, k) => one(i, k, ["We laugh a lot. Somebody always forgets their water.", "They help me count when I get lost.", "Good. We watch each other in the mirror now."]) },
+-  { q: "Warm-up?", say: "How do you warm up?", a: (i, _, k) => one(i, k, ["Shoulders first, then ankles, then one slow run.", "I hum up and down until my voice wakes up.", "I walk through the whole dance without music."]) },
+-  { q: "Stage?", say: "Are you ready for the stage?", a: (i, f) => (f ? "Almost. One part still feels strange." : one(i, 0, ["Yes. I want to do it right now!", "I think so. I'm nervous in a good way.", "Ready. I keep picturing the light sticks."])) },
++  { say: "How are you doing?", a: (i) => (i.en < TIRED ? "Pretty tired. I'd like to sit for a while." : i.en < 55 ? "A bit out of breath, but good." : "Good! I'm ready to go again.") },
++  { say: "Which part is the hardest for you?", a: (i, f) => HARD[f] || one(i, 0, ["Honestly, nothing now. I went over it so many times.", "It was the chorus, but I've got it now.", "Keeping my face relaxed while I count."]) },
++  { say: "What do you think of the new song?", a: (i, _, k) => one(i, k, ["The chorus stays in my head all day.", "I like it more every time we run it.", "It suits us. I can already hear the fans singing.", "The beat makes the steps easy to remember."]) },
++  { say: "How is it going with the others?", a: (i, _, k) => one(i, k, ["We laugh a lot. Somebody always forgets their water.", "They help me count when I get lost.", "Good. We watch each other in the mirror now."]) },
++  { say: "How do you warm up?", a: (i, _, k) => one(i, k, ["Shoulders first, then ankles, then one slow run.", "I hum up and down until my voice wakes up.", "I walk through the whole dance without music."]) },
++  { say: "Are you ready for the stage?", a: (i, f) => (f ? "Almost. One part still feels strange." : one(i, 0, ["Yes. I want to do it right now!", "I think so. I'm nervous in a good way.", "Ready. I keep picturing the light sticks."])) },
++  { say: "Do you need a break?", a: (i) => (i.en < TIRED ? "Yes, please. My legs need one." : i.en < 55 ? "A short one would be nice, thank you." : "Not yet, but I'll tell you when I do.") },
++  { say: "Which part of the song is your favourite?", a: (i, _, k) => one(i, k, ["The last chorus, when everyone sings together.", "The quiet bit in the middle. It gives me goosebumps.", "The very first beat. I wait for it every time."]) },
++  { say: "Who helped you most this week?", a: (i, _, k) => one(i, k, ["The whole group. We stayed on one step until everyone had it.", "Our coach. One small tip fixed my whole turn.", "Whoever stands next to me. I follow their count when I'm unsure."]) },
++  { say: "How does your voice feel today?", a: (i, f) => (f === 5 ? "The high notes feel wobbly. I'd like to go over them slowly." : i.en < TIRED ? "A bit tired. I'll drink some water and rest it." : one(i, 0, ["Warm and easy. I hummed on the way here.", "Good! I can hold the long note today.", "Clear. I slept well, and it helps."])) },
++  { say: "What should we practise next?", a: (i, f) => (f ? (f < 5 ? "The steps again, slowly. I want to get my part right." : "The song again. I want to be sure of my lines.") : one(i, 0, ["The ending. I want us to stop at exactly the same time.", "Changing places. It's fun when it works!", "Singing while we dance. That's the real test."])) },
++  { say: "What would make the stage better?", a: (i, _, k) => one(i, k, ["If we look at each other more. The fans like that.", "A big smile right after the hardest bit!", "If we leave more space between us when we turn."]) },
+ ];
+-const LOST = ["I'm not sure I follow. Shall we go over the new song?", "Hm, let me think about that one. Can you ask me about the dance?", "I'd rather get back to practice, if that's okay."];
+-const TALKS: [RegExp, (i: Idol) => string][] = [
+-  [/\b(tired|rest|break|sit|water|sleep)\b/i, (i) => (i.en < 55 ? "A short break would be nice, thank you." : "I'm fine for now, but I'll say when I need a break.")],
+-  [/\b(how are you|you ok|okay|feeling|how do you feel)\b/i, (i) => QUESTIONS[0]!.a(i, 0, 0)],
+-  [/\b(sorry|my fault)\b/i, () => "It's okay! Let's keep going."],
+-  [/\b(good|great|well done|amazing|proud|nice|perfect|awesome)\b/i, (i) => one(i, 0, ["Thank you! I practised that part all week.", "That makes me so happy. Thank you!", "Thank you. Let's do it like that on stage."])],
+-  [/\b(practi[sc]e|again|one more|repeat|dance|sing|song|chorus|steps?)\b/i, (i) => one(i, 1, ["Okay! From the top?", "Yes, let's run it once more.", "I'll watch the mirror this time."])],
+-  [/\b(hi|hello|hey)\b/i, () => "Hi! Did you see that last run?"],
+-];
+-/** An answer to something you typed. `show` is whether your own words may appear. */
+-export function respond(i: Idol, text: string, w: ReturnType<typeof weigh>, turn: number, resting: boolean): { say: string; show: boolean } {
+-  const known = w.how === "sent";
+-  const own = reply(i, text, turn);
+-  const fits = (v?: string) => (v && !/audition|debut|chosen|pick me|this room|nervous today/i.test(v) ? v : undefined);
+-  const mine = known ? TALKS.find(([r]) => r.test(text))?.[1](i) : undefined;
+-  return { show: known || !!own?.show, say: fits(own?.show ? own.say : undefined) ?? mine ?? fits(w.topic === "lost" ? undefined : answer(i, w.topic, turn)) ?? (resting ? "Let me catch my breath first, then we can talk about the song." : LOST[(turn + i.id) % LOST.length]!) };
+-}
+ /** What they say when you walk up. */
+--- a/src/game/clips.ts
++++ b/src/game/clips.ts
+@@ -2,3 +2,3 @@
+ import { clamp, type Era, type Group, int, mean, rnd, shuffle, type State } from "./core.ts";
+-import { crew } from "./people.ts";
++import { present } from "./practice.ts";
+ import { rank, say } from "./groups.ts";
+@@ -36,3 +36,3 @@ export function post(s: State, g: Group, kind: number, star: number, line: numbe
+   const it = songs(g)[at];
+-  const m = crew(s, g.members);
++  const m = present(s, g);
+   const who = m.find((i) => i.id === star) ?? m[0];
+--- a/src/game/deals.ts
++++ b/src/game/deals.ts
+@@ -2,3 +2,3 @@ import { BRANDS, TONES, TV } from "./brands.ts";
+ import { clamp, type Group, int, mean, rnd, shuffle, type State, won } from "./core.ts";
+-import { crew } from "./people.ts";
++import { present } from "./practice.ts";
+ 
+@@ -59,3 +59,3 @@ export function film(s: State, g: Group, b: number, star: number, line: number,
+   const d = w.deals.find((q) => q.b === b && !q.ad);
+-  const m = crew(s, g.members);
++  const m = present(s, g);
+   const who = m.find((i) => i.id === star);
+@@ -80,3 +80,3 @@ export function goOn(s: State, g: Group, k: number): boolean {
+   w.seen = k;
+-  for (const i of crew(s, g.members)) i.en = clamp(i.en - 8);
++  for (const i of present(s, g)) i.en = clamp(i.en - 8);
+   g.log = [`Week ${s.week}: on ${TV[k]!.n}.`, ...g.log].slice(0, 8);
+@@ -87,3 +87,3 @@ export function attemptTv(s: State, g: Group, k: number, round: number, id: numb
+   const task = TV[k]!.tasks[round]!;
+-  const who = crew(s, g.members).find((i) => i.id === id)!;
++  const who = present(s, g).find((i) => i.id === id)!;
+   const ok = who.s[task.k] + (who.en - 60) * 0.2 + rnd(s) * 45 > 62;
+--- a/src/game/groups.ts
++++ b/src/game/groups.ts
+@@ -6,2 +6,3 @@ import { CONCEPTS, FANDOMS, GENRES, GROUP_NAMES, LETTERS } from "./data.ts";
+ import { crew, isFresh, side } from "./people.ts";
++import { present, rehearsed, undecided, waiting } from "./practice.ts";
+ import { autoParts, balance, bond, danceScore, dress, songScore, styleScore, write } from "./score.ts";
+@@ -58,4 +59,6 @@ export const say = (s: State, t: string) => (s.news = [t, ...s.news].slice(0, 30
+ export function judge(s: State, g: Group, era = g.era): { total: number; parts: Part[] } {
+-  const m = crew(s, g.members);
+-  const bal = balance(s, m);
++  const all = crew(s, g.members);
++  // Whoever is resting at home is not on stage
++  const m = present(s, g);
++  const bal = balance(s, all);
+   const w = GENRES[era.song.genre]!.w;
+@@ -89,2 +92,4 @@ export function judge(s: State, g: Group, era = g.era): { total: number; parts:
+   }
++  const drill = rehearsed(s, g);
++  if (era === g.era && drill.got) parts.push({ n: "Practice", got: drill.got, max: 0, why: drill.why });
+   const last = g.past.at(-1)?.result;
+@@ -102,3 +107,3 @@ export function drop(s: State, g: Group): Result | undefined {
+   const cost = releaseCost(g);
+-  if (g.purse < cost || wait(s, g)) return;
++  if (g.purse < cost || wait(s, g) || undecided(g) || waiting(g)) return;
+   g.purse -= cost;
+@@ -114,4 +119,4 @@ export function drop(s: State, g: Group): Result | undefined {
+   g.love = clamp(g.love + (total - 55) / 3);
+-  era.heat = total + Math.min(25, g.fans / 8000);
+-  for (const i of crew(s, g.members)) i.en = clamp(i.en - 22);
++  era.heat = total + Math.min(25, g.fans / 8000) + (era.buzz ?? 0);
++  for (const i of present(s, g)) i.en = clamp(i.en - 22);
+   bond(s, g.members, 1);
+--- a/src/game/week.ts
++++ b/src/game/week.ts
+@@ -5,5 +5,5 @@ import { GENRES, PLANS, RIVALS } from "./data.ts";
+ import { clipsWeek } from "./clips.ts";
++import { practiceWeek, present } from "./practice.ts";
+ import { dealsWeek } from "./deals.ts";
+ import { fold, goodsWeek, rank, say, upkeep } from "./groups.ts";
+-import { crew } from "./people.ts";
+ import { bond } from "./score.ts";
+@@ -30,3 +30,3 @@ export function week(s: State): Digest {
+   for (const g of [...s.groups]) {
+-    const m = crew(s, g.members);
++    const m = present(s, g);
+     const was = g.purse;
+@@ -67,3 +67,3 @@ export function week(s: State): Digest {
+     g.fans = Math.round(g.fans * (0.985 + g.love / 5000));
+-    out.lines.push(...dealsWeek(s, g), ...clipsWeek(s, g));
++    out.lines.push(...dealsWeek(s, g), ...clipsWeek(s, g), ...practiceWeek(s, g));
+     // Healthy groups pay the company its share
+--- a/src/ui/Clips.tsx
++++ b/src/ui/Clips.tsx
+@@ -5,3 +5,3 @@ import { type Player, play, sections, stop } from "../audio/synth.ts";
+ import { CONCEPTS } from "../game/data.ts";
+-import { APP, big, caption, chartPlace, type Clip, crew, feed, fresh, front, type Group, KINDS, post, posted, POSTS, type Song, songs, trending } from "../game/engine.ts";
++import { APP, big, caption, chartPlace, type Clip, crew, feed, fresh, front, type Group, KINDS, post, posted, POSTS, present, type Song, songs, trending } from "../game/engine.ts";
+ import { useQuiet } from "./Cast.tsx";
+@@ -61,3 +61,3 @@ export function Clips({ id }: { id: number }) {
+   if (!g) return null;
+-  const m = crew(s, g.members);
++  const m = present(s, g);
+   const list = feed(g);
+@@ -105,3 +105,3 @@ function NewClip({ id, onBack }: { id: number; onBack: () => void }) {
+   const g = useGroup(id)!;
+-  const m = crew(s, g.members);
++  const m = present(s, g);
+   const [kind, setKind] = useState(0);
+--- a/src/ui/Group.tsx
++++ b/src/ui/Group.tsx
+@@ -5,3 +5,3 @@ import { lineup, portrait } from "../art/stage.ts";
+ import { CONCEPTS, PLANS, STATS } from "../game/data.ts";
+-import { APP, balance, big, calls, chem, crew, danceScore, front, goodsWeek, invest, isOut, known, releaseCost, songScore, styleScore, upkeep, wait, won } from "../game/engine.ts";
++import { APP, balance, big, calls, chem, crew, danceScore, front, goodsWeek, invest, isOut, known, openFaults, releaseCost, songScore, styleScore, undecided, upkeep, wait, waiting, won } from "../game/engine.ts";
+ import { Art, Bar, Btn, cast, Pick, room, Screen, StageName, step, useGame, useGroup } from "./kit.tsx";
+@@ -44,5 +44,6 @@ export function Hub({ id }: { id: number }) {
+         {tile("Money", won(g.purse), "money")}
+-        <Btn onClick={() => go({ k: "clips", id })} className={`px-1! text-xs! ${isOut(g) && !out ? "col-span-1" : "col-span-2"}`}>{isOut(g) && !out ? "Videos" : `Videos on ${APP}`}</Btn>
+-        {out ? null : <Btn onClick={() => go({ k: "stylist", id })} className={`px-1! text-xs! ${isOut(g) ? "col-span-1" : "col-span-2"}`}>{isOut(g) ? "Concept" : "Concept and stylist"}</Btn>}
+-        {isOut(g) ? <Btn onClick={() => go({ k: "work", id })} className="col-span-2 px-1! text-xs!">Brands, ads and TV{calls(g) ? <span className="rounded-full bg-accent px-2 text-xs text-white">{calls(g)}</span> : null}</Btn> : null}
++        <Btn onClick={() => go({ k: "practice", id })} className="col-span-2 px-1! text-xs!">Practice room{!out && (undecided(g) || openFaults(s, g).length) ? <span className="rounded-full bg-accent px-2 text-xs text-white">{openFaults(s, g).length || "!"}</span> : null}</Btn>
++        <Btn onClick={() => go({ k: "clips", id })} className={`px-1! text-xs! ${isOut(g) || out ? "col-span-2" : "col-span-1"}`}>{isOut(g) || out ? `Videos on ${APP}` : "Videos"}</Btn>
++        {out ? null : <Btn onClick={() => go({ k: "stylist", id })} className={`px-1! text-xs! ${isOut(g) ? "col-span-2" : "col-span-1"}`}>{isOut(g) ? "Concept and stylist" : "Concept"}</Btn>}
++        {isOut(g) ? <Btn onClick={() => go({ k: "work", id })} className={`px-1! text-xs! ${out ? "col-span-4" : "col-span-2"}`}>Brands, ads and TV{calls(g) ? <span className="rounded-full bg-accent px-2 text-xs text-white">{calls(g)}</span> : null}</Btn> : null}
+       </div>
+@@ -51,3 +52,7 @@ export function Hub({ id }: { id: number }) {
+         <Btn kind="main" onClick={() => go({ k: "era", id })}>Concept area: start a new era</Btn>
+-      ) : left ? <Btn kind="line" onClick={() => { act((d) => { d.groups.find((q) => q.id === id)!.era.done.fill(true); }); home(0); }}>Rehearsing. Release opens in week {s.week + left}.</Btn> : <Btn kind="main" onClick={() => go({ k: "release", id })}>Release {e.song.title}</Btn>}
++      ) : left ? <Btn kind="line" onClick={() => { act((d) => { d.groups.find((q) => q.id === id)!.era.done.fill(true); }); home(0); }}>Rehearsing. Release opens in week {s.week + left}.</Btn> : undecided(g) ? (
++        <Btn kind="main" onClick={() => go({ k: "practice", id })}>{crew(s, [undecided(g)!.id])[0]?.n} needs a rest. Choose who covers.</Btn>
++      ) : waiting(g) ? (
++        <Btn kind="line" onClick={() => home(0)}>The song waits for {crew(s, [waiting(g)!.id])[0]?.n}, back in week {waiting(g)!.back}.</Btn>
++      ) : <Btn kind="main" onClick={() => go({ k: "release", id })}>Release {e.song.title}</Btn>}
+     </Screen>
+@@ -103 +108,2 @@ export function Money({ id }: { id: number }) {
+ }
++
+--- a/src/ui/Release.tsx
++++ b/src/ui/Release.tsx
+@@ -3,3 +3,4 @@ import { light } from "../art/kit.ts";
+ import { lineup, type Show as Stage } from "../art/stage.ts";
+-import { big, crew, drop, FLOP, front, type Group, judge, releaseCost, type Result, type Song, who, won } from "../game/engine.ts";
++import { big, drop, FLOP, front, type Group, judge, releaseCost, type Result, type Song, who, won } from "../game/engine.ts";
++import { openFaults, present, sungBy } from "../game/engine.ts";
+ import { Performance } from "./Cast.tsx";
+@@ -20,3 +21,3 @@ export function Release({ id }: { id: number }) {
+     if (!g || g.era.result) return null;
+-    const m = crew(s, g.members);
++    const m = present(s, g);
+     const j = judge(s, g);
+@@ -35,3 +36,3 @@ export function Release({ id }: { id: number }) {
+         <p className={`rounded-2xl p-2 text-sm font-bold ${j.total < FLOP + 4 ? "border-2 border-danger" : "bg-panel"}`}>{j.total < FLOP + 4 ? "This could flop. A flop bankrupts the group." : j.total < 55 ? "Risky, but it may work." : j.total < 72 ? "This has a good chance." : "This could be a hit."}</p>
+-        <Btn kind="main" off={g.purse < cost} onClick={() => { const copy = structuredClone(g); const res = act((d) => drop(d, d.groups.find((q) => q.id === id)!)); if (res) setRun({ g: copy, show: stageOf(copy, structuredClone(m)), song: copy.era.song, res }); }}>{g.purse < cost ? "Not enough money. Invest first." : "Release it and go on stage"}</Btn>
++        <Btn kind="main" off={g.purse < cost} onClick={() => { const copy = structuredClone(g); const res = act((d) => drop(d, d.groups.find((q) => q.id === id)!)); if (res) setRun({ g: copy, show: { ...stageOf(copy, structuredClone(m)), skill: openFaults(s, copy) }, song: { ...copy.era.song, parts: sungBy(copy) }, res }); }}>{g.purse < cost ? "Not enough money. Invest first." : "Release it and go on stage"}</Btn>
+       </Screen>
+--- a/src/ui/Studio.tsx
++++ b/src/ui/Studio.tsx
+@@ -5,3 +5,3 @@ import { wake } from "../audio/synth.ts";
+ import { GENRES, PLANS, ROOMS, STATS, TRAITS } from "../game/data.ts";
+-import { big, BRANDS, build, calls, canForm, line, type Digest, FLOP, front, GOALS, type Group, LINE, MAX_GROUPS, MAX_TRAINEES, release, roomCost, side, type State, trending, TV, upkeep, wait, week, who, won, crew, lookOf } from "../game/engine.ts";
++import { big, BRANDS, build, calls, canForm, line, type Digest, FLOP, front, GOALS, type Group, LINE, MAX_GROUPS, MAX_TRAINEES, release, roomCost, side, type State, trending, TV, undecided, upkeep, wait, waiting, week, who, won, crew, lookOf } from "../game/engine.ts";
+ import { Age, Art, Bar, Btn, cast, Face, room, Screen, StageName, useGame, type View } from "./kit.tsx";
+@@ -28,2 +28,6 @@ function advice(s: State): { t: string; d: string; v?: View } {
+   }
++  const ill = s.groups.find((x) => undecided(x));
++  if (ill) return { t: `${crew(s, [undecided(ill)!.id])[0]?.n} needs a rest`, d: "Choose who covers, or let the song wait", v: { k: "practice", id: ill.id } };
++  if (g && g.era.done.every(Boolean) && !g.era.prac) return { t: `Watch ${g.name} practise`, d: "Tell them what still goes wrong", v: { k: "practice", id: g.id } };
++  if (g && waiting(g)) return { t: "Go to next week", d: `${g.name}'s song waits until week ${waiting(g)!.back}` };
+   if (g && wait(s, g) && g.era.done.every(Boolean)) return { t: "Go to next week", d: `${g.name} can release in week ${s.week + wait(s, g)}` };
+--- a/src/ui/Work.tsx
++++ b/src/ui/Work.tsx
+@@ -3,3 +3,3 @@ import { advert, tvset } from "../art/ads.ts";
+ import { STATS } from "../game/data.ts";
+-import { type Ad, attemptTv, big, BRANDS, crew, film, front, goOn, type Group, PATIENCE, PLACES_AD, refuse, rival, signDeal, type State, toneOf, TV, won, work } from "../game/engine.ts";
++import { type Ad, attemptTv, big, BRANDS, film, front, goOn, type Group, PATIENCE, PLACES_AD, present, refuse, rival, signDeal, type State, toneOf, TV, won, work } from "../game/engine.ts";
+ import { Art, Btn, cast, Pick, Screen, step, Tabs, useGame, useGroup } from "./kit.tsx";
+@@ -28,3 +28,3 @@ export function Work({ id }: { id: number }) {
+   const mine = <T,>(fn: (d: State, q: Group) => T) => act((d) => fn(d, d.groups.find((q) => q.id === id)!));
+-  const m = crew(s, g.members);
++  const m = present(s, g);
+   const people = cast(front(m, g.leader), g.era.fits);
+@@ -84,3 +84,3 @@ function Shoot({ id, b, onBack }: { id: number; b: number; onBack: () => void })
+   const g = useGroup(id)!;
+-  const m = crew(s, g.members);
++  const m = present(s, g);
+   const [star, setStar] = useState(g.leader);
+@@ -127,3 +127,3 @@ function OnAir({ id, k, onBack }: { id: number; k: number; onBack: () => void })
+   const g = useGroup(id)!;
+-  const m = crew(s, g.members);
++  const m = present(s, g);
+   const [round, setRound] = useState(0);
+--- a/src/ui/pages.tsx
++++ b/src/ui/pages.tsx
+@@ -7,2 +7,3 @@ import { DanceRoom, SongRoom, StyleRoom } from "./Make.tsx";
+ import { Goals, Person, Rooms, Wall } from "./Studio.tsx";
++import { Practice } from "./Practice.tsx";
+ import type { ReactNode } from "react";
+@@ -12,3 +13,3 @@ import { Work } from "./Work.tsx";
+ const PLAIN = { audition: Audition, show: ShowFlow, form: Form, rooms: Rooms, past: Wall, goals: Goals };
+-const OF = { person: Person, group: Hub, song: SongRoom, dance: DanceRoom, style: StyleRoom, album: Album, goods: GoodsRoom, fans: Fans, money: Money, members: Members, release: Release, era: ConceptRoom, stylist: Stylist, work: Work, clips: Clips };
++const OF = { person: Person, group: Hub, song: SongRoom, dance: DanceRoom, style: StyleRoom, album: Album, goods: GoodsRoom, fans: Fans, money: Money, members: Members, release: Release, era: ConceptRoom, stylist: Stylist, work: Work, clips: Clips, practice: Practice };
+ /** The screen for a view. */
+--- a/src/ui/views.ts
++++ b/src/ui/views.ts
+@@ -1,2 +1,2 @@
+ /** Every screen that opens over the tabs. */
+-export type View = { k: "audition" | "show" | "form" | "rooms" | "past" | "goals" } | { k: "person" | "group" | "song" | "dance" | "style" | "album" | "goods" | "fans" | "money" | "members" | "release" | "era" | "stylist" | "work" | "clips"; id: number; who?: number };
++export type View = { k: "audition" | "show" | "form" | "rooms" | "past" | "goals" } | { k: "person" | "group" | "song" | "dance" | "style" | "album" | "goods" | "fans" | "money" | "members" | "release" | "era" | "stylist" | "work" | "clips" | "practice"; id: number; who?: number };
