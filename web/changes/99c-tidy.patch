@@ -1,0 +1,101 @@
+--- a/src/art/people.ts
++++ b/src/art/people.ts
+@@ -412,3 +412,4 @@ function one(s: Stage3, w: number, h: number, f: Figure, t: number, z: number, r
+   else if (fit.coat === 3) wear.push({ ...jacket, c: dark(c2, 0.6), cut: 3, cloth: 4, hem: waist - 0.035, open: 0.06, gold: 0 });
+-  else if (fit.coat === 4) wear.push({ ...jacket, cut: 4, len: [waist, 2.1], open: 0.06, fat: 0.014 });
++  // A long coat would come through a skirt when they bend, so over one it is cut short
++  else if (fit.coat === 4) wear.push({ ...jacket, cut: 4, ...(skirt ? { hem: waist } : { len: [waist, 2.1] }), open: 0.06, fat: skirt ? 0.009 : 0.014 });
+   else if (fit.coat === 5) wear.push({ ...jacket, c: denim, cut: 5, cloth: 2, hem: waist - 0.035, open: 0.055 });
+@@ -434,3 +435,4 @@ function one(s: Stage3, w: number, h: number, f: Figure, t: number, z: number, r
+     const print = fit.bottom === 9 ? 3 : fit.pat === 2 ? 1 : fit.pat === 1 ? 2 : stage ? 0 : [1, 2, 0][id % 3]!;
+-    wear.push({ m: "skirt", tex: "plain", c: low, c2: low === c1 ? c3 : c1, c3: low === c2 ? c3 : c2, topY: band, len: fit.bottom === 3 ? [waist + 0.02, 2.18] : [waist + 0.02, 1.72], fat: 0.004, cut: 13, more: print, cloth: fit.bottom === 3 ? 3 : 0, swing: true });
++    // A pure white skirt would lose its folds under the lights
++    wear.push({ m: "skirt", tex: "plain", c: luma(low) > 0.88 ? dark(low, 0.1) : low, c2: low === c1 ? c3 : c1, c3: low === c2 ? c3 : c2, topY: band, len: fit.bottom === 3 ? [waist + 0.02, 2.18] : [waist + 0.02, 1.72], fat: 0.004, cut: 13, more: print, cloth: fit.bottom === 3 ? 3 : 0, swing: true });
+   } else if (fit.bottom === 1) wear.push({ ...legs, c: denim, c2, bulk: [0.034, 0.78], fat: 0.003, cloth: stage ? 2 : 0 });
+--- a/src/art/room.ts
++++ b/src/art/room.ts
+@@ -134,3 +134,2 @@ export function studio(x: C2, w: number, h: number, a: string, b: string) {
+     for (const m of [-1, 1]) city(y, w / 2 + m * w * 0.32 - ww / 2, h * 0.2, ww, h * 0.38, false, m + 2);
+-    if (w > h * 1.5) city(y, w / 2 - ww / 2, h * 0.2, ww, h * 0.38, false, 5);
+     strip(y, 0, h * 0.055, w, Math.max(2, h * 0.008), "#ffb5dc");
+--- a/src/game/clips.ts
++++ b/src/game/clips.ts
+@@ -20,3 +20,3 @@ export const KINDS: { n: string; d: string; solo: boolean; k: 0 | 1 | 3; lines:
+   { n: "Practice diary", d: "One member shows how practice is going", solo: true, k: 1, lines: ["A day of practice with {name}", "{name} after the last class", "One week later, spot the difference"], own: ["Practice diary, day 12", "I finally got that turn right", "What I learned from my vocal coach today"] },
+-  { n: "Press conference", d: "Reporters ask about the song, and you choose who answers", solo: false, k: 3, lines: ["{group} meets the press", "Everything about {song}", "Three questions for {group}"] },
++  { n: "Press conference", d: "You choose who answers the reporters", solo: false, k: 3, lines: ["{group} meets the press", "Everything about {song}", "Three questions for {group}"] },
+   { n: "Interview", d: "A talk at the table of Soundcheck Corner", solo: false, k: 3, lines: ["{group} on Soundcheck Corner", "Stories from the practice room", "Get to know {group}"] },
+--- a/src/game/score.ts
++++ b/src/game/score.ts
+@@ -224,3 +224,3 @@ export function styleScore(g: Pick<Group, "past">, era: Pick<Era, "concept" | "f
+   const v = 4 + match * 46 + share * 22 + Math.min(1, kinds * 1.5) * 10 + fresh * 14 + (m.some((i) => i.trait === 7) ? 6 : 0);
+-  if (match < 0.6) tips.push(`More pieces should say ${c.n}. The wardrobe tells you which ones do.`);
++  if (match < 0.6) tips.push(`Pick more pieces marked “Suits the ${c.n} era”.`);
+   if (share < 0.7) tips.push("Share a colour across the group so they read as one team.");
+--- a/src/ui/Goods.tsx
++++ b/src/ui/Goods.tsx
+@@ -216,3 +216,4 @@ export function Fans({ id }: { id: number }) {
+   const { g, act, m, back, s } = useEra(id);
+-  const [kind, setKind] = useKeep("kind", 0);
++  const can = !!g && !g.era.result && !g.promise;
++  const [kind, setKind] = useKeep("kind", can ? 0 : 1);
+   const [weeks, setWeeks] = useKeep("weeks", 3);
+@@ -220,3 +221,2 @@ export function Fans({ id }: { id: number }) {
+   const [read, setRead] = useState(false);
+-  const can = !!g && !g.era.result && !g.promise;
+   const date = kind === 0 && can;
+@@ -237,3 +237,3 @@ export function Fans({ id }: { id: number }) {
+   return (
+-    <Screen title={`Letter to ${g.fandom}`} sub={`${big(g.fans)} fans, love ${Math.round(g.love)}`} onBack={back} right={last ? <Btn kind="line" onClick={() => setRead(true)}>Replies</Btn> : null}>
++    <Screen title={`Letter to ${g.fandom}`} sub={`${big(g.fans)} fans, love ${Math.round(g.love)}`} onBack={back} right={last ? <Btn kind="line" onClick={() => setRead(true)}>Replies</Btn> : null} art={<Art live label={`${g.name} write to their fans`} draw={(x, w, h, dpr, t) => { room(x, w, h, g.c1, light(g.c2, 0.4)); lineup(x, cast(front(m, g.leader), g.era.fits), w, h, dpr, t, 0, "smile"); }} />}>
+       <Tabs list={LETTERS.map((l) => l.n)} value={kind} onPick={setKind} />
+@@ -242,3 +242,3 @@ export function Fans({ id }: { id: number }) {
+       {kind === 0 && !can && !promise ? <p className="rounded-2xl bg-panel p-2 text-sm">Start a new era first, then you can announce its album.</p> : null}
+-      <textarea aria-label="Your letter" value={text} maxLength={280} onChange={(e) => setText(e.target.value)} className="min-h-0 flex-1 resize-none rounded-2xl border border-line bg-panel p-4 font-display text-base leading-relaxed outline-none" />
++      <textarea aria-label="Your letter" value={text} maxLength={280} rows={3} onChange={(e) => setText(e.target.value)} className="shrink-0 resize-none rounded-2xl border border-line bg-panel p-4 font-display text-base leading-relaxed outline-none" />
+       <Btn kind="main" off={!text.trim() || (kind === 0 && !can)} onClick={() => { act((d) => letter(d, d.groups.find((q) => q.id === id)!, text.trim(), date ? weeks : 0)); setRead(true); }}>Send the letter</Btn>
+--- a/src/ui/Group.tsx
++++ b/src/ui/Group.tsx
+@@ -116,2 +116,3 @@ export function Money({ id }: { id: number }) {
+   const lines: [string, number][] = [["Members and staff", -upkeep(g)], [`Plan: ${PLANS[g.plan]!.n}`, -PLANS[g.plan]!.cost], ["Goods sales", goodsWeek(s, g)]];
++  const lose = -lines.reduce((sum, l) => sum + l[1], 0);
+   const give = (n: number) => act((d) => invest(d, d.groups.find((q) => q.id === id)!, n));
+@@ -119,3 +120,3 @@ export function Money({ id }: { id: number }) {
+     <Screen title={`${g.name}: money`} sub={`Company money ${won(s.cash)}`} onBack={back}>
+-      <div className="rounded-2xl bg-panel p-4 text-center"><div className="text-xs text-muted">In the group's purse</div><div className="font-display text-4xl font-bold">{won(g.purse)}</div></div>
++      <div className="rounded-2xl bg-panel p-4 text-center"><div className="text-xs text-muted">In the group's purse</div><div className="font-display text-4xl font-bold">{won(g.purse)}</div>{lose > 0 && <div className="text-xs text-muted">Lasts about {Math.floor(g.purse / lose)} weeks like this</div>}</div>
+       {lines.map(([n, v]) => <div key={n} className="flex justify-between px-2 text-sm"><span className="text-[0.8125rem] tracking-tight">{n}</span><b>{won(v)} a week</b></div>)}
+@@ -123,5 +124,6 @@ export function Money({ id }: { id: number }) {
+       <div className="grid grid-cols-2 gap-1.5">
+-        <Btn off={g.purse < 10} onClick={() => give(-10)}>Take ₩10M</Btn>
+-        <Btn kind="main" off={s.cash < 10} onClick={() => give(10)}>Invest ₩10M</Btn>
++        <Btn off={g.purse < 10} onClick={() => give(-10)}>₩10M to company</Btn>
++        <Btn kind="main" off={s.cash < 10} onClick={() => give(10)}>₩10M to {g.name}</Btn>
+       </div>
++      <h3 className="px-2 text-sm font-bold">What happened</h3>
+       <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 text-xs text-muted">{g.log.map((l, i) => <li key={i}>{l}</li>)}</ul>
+--- a/src/ui/Make.tsx
++++ b/src/ui/Make.tsx
+@@ -3,3 +3,2 @@ import { ACCS, BOTTOMS, COATS, type Fit, onStage, PATS, SHOES, SKIRTS, TOPS } fr
+ import { HAIRS } from "../art/look.ts";
+-import { lin } from "../art/kit.ts";
+ import { FORMS, MOVES } from "../art/pose.ts";
+@@ -100,6 +99,2 @@ export function StyleRoom({ id, who: first }: { id: number; who?: number }) {
+               else {
+-                x.fillStyle = lin(x, w * 0.2, 0, w * 0.8, h, [[0, "rgba(255,255,255,0.75)"], [1, "rgba(255,255,255,0.25)"]]);
+-                x.beginPath();
+-                x.ellipse(w / 2, h * 0.5, Math.min(w * 0.4, h * 0.36), h * 0.48, 0, 0, 7);
+-                x.fill();
+                 lineup(x, [me], w, h, dpr, t, 0, "smile");
+@@ -126,3 +121,3 @@ export function StyleRoom({ id, who: first }: { id: number; who?: number }) {
+       )}
+-      <div className="grid grid-cols-3 gap-1">
++      <div className={`grid ${g.era.result ? "grid-cols-2" : "grid-cols-3"} gap-1`}>
+         {cat === 0 ? <Btn kind="line" onClick={() => wear({ tipC: f.tipC ? "" : g.c2 })}>{f.tipC ? "Plain ends" : "Colour the ends"}</Btn> : <Btn kind="line" onClick={() => set((e) => { for (const o of m) e.fits[o.id] = { ...e.fits[o.id]!, c1: f.c1, c2: f.c2, c3: f.c3, mine: f.mine }; })}>Colours to all</Btn>}
+--- a/src/ui/kit.tsx
++++ b/src/ui/kit.tsx
+@@ -176,3 +176,3 @@ export function Screen({ over, title, sub, onBack, art, children, right }: { /**
+   return (
+-    <div className={`absolute inset-0 grid grid-cols-1 bg-paper ${art ? "grid-rows-[auto_minmax(0,1fr)_auto] side:grid-cols-2 side:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[4fr_3fr]!" : "grid-rows-[auto_minmax(0,1fr)]"}`}>
++    <div className={`absolute inset-0 grid grid-cols-1 bg-paper ${art ? "grid-rows-[auto_minmax(0,1fr)_auto] side:grid-cols-2 side:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[minmax(0,4fr)_minmax(0,3fr)]!" : "grid-rows-[auto_minmax(0,1fr)]"}`}>
+       <div className={`flex items-center gap-2 px-2 ${over ? "py-1" : "min-h-12 side:min-h-11"} ${art ? "side:col-start-2" : ""}`}>
