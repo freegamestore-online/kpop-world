@@ -1,0 +1,78 @@
+--- a/src/art/clip.ts
++++ b/src/art/clip.ts
+@@ -93,3 +93,3 @@ export function film(x: C2, w: number, h: number, dpr: number, t: number, beat:
+     puff(x, px, py, 84 * s, 17 * s, "#3a2262", 0.42);
+-    list.push({ d, x: px, y: py, s: METRE * s, pose, mood: t % 3.7 < 0.1 ? "blink" : o.kind === 3 && beat >= 0 ? (b % 1 < 0.7 ? "sing" : "calm") : b % 16 > 13 ? "wink" : "smile" });
++    list.push({ d, x: px, y: py, s: METRE * s, pose, mood: (t + 0.3) % 3.7 < 0.1 ? "blink" : o.kind === 3 && beat >= 0 ? (b % 1 < 0.7 ? "sing" : "calm") : b % 16 > 13 ? "wink" : "smile" });
+   } else {
+@@ -106,3 +106,3 @@ export function film(x: C2, w: number, h: number, dpr: number, t: number, beat:
+       puff(x, px, py, 84 * z, 17 * z, "#3a2262", 0.42);
+-      list.push({ d: o.cast[i]!, x: px, y: py, s: METRE * z, pose: d.pose, sure: beat >= 0, mood: d.sings ? (beat % 1 < 0.7 ? "sing" : "calm") : (t + i * 1.37) % 3.7 < 0.1 ? "blink" : beat % 16 > 14 ? "joy" : "smile" });
++      list.push({ d: o.cast[i]!, x: px, y: py, s: METRE * z, pose: d.pose, sure: beat >= 0, mood: d.sings ? (beat % 1 < 0.7 ? "sing" : "calm") : (t + 0.3 + i * 1.37) % 3.7 < 0.1 ? "blink" : beat % 16 > 14 ? "joy" : "smile" });
+     });
+--- a/src/art/hall.ts
++++ b/src/art/hall.ts
+@@ -120,3 +120,3 @@ export function hall(x: C2, w: number, h: number, dpr: number, t: number, o: { n
+   };
+-  const blink = (t * 0.9) % 4 < 0.12;
++  const blink = (t * 0.9 + 1) % 4 < 0.12;
+   if (o.gone && o.walk < 0.62) {
+--- a/src/art/press.ts
++++ b/src/art/press.ts
+@@ -138,3 +138,3 @@ export function talking(x: C2, w: number, h: number, dpr: number, t: number, o:
+     else if (him) pose = { ...rest, look: rest.look * 0.3 + Math.max(-26, Math.min(26, (him.x - p.x) / s / 9)) * up, nod: rest.nod + Math.max(0, Math.sin(t * 1.1 + p.i * 2)) * 5 };
+-    return { d: p.d, x: ox + p.x * z, y: oy + p.y * z, s: p.s * z, pose, mood: (t + p.i * 1.37) % 3.7 < 0.1 ? "blink" : says ? (Math.sin(t * 13) + Math.sin(t * 7.3) > -0.3 ? "talk" : "calm") : p.i % 3 === 1 ? "calm" : "smile" };
++    return { d: p.d, x: ox + p.x * z, y: oy + p.y * z, s: p.s * z, pose, mood: (t + 0.3 + p.i * 1.37) % 3.7 < 0.1 ? "blink" : says ? (Math.sin(t * 13) + Math.sin(t * 7.3) > -0.3 ? "talk" : "calm") : p.i % 3 === 1 ? "calm" : "smile" };
+   });
+--- a/src/art/stage.ts
++++ b/src/art/stage.ts
+@@ -53,3 +53,3 @@ export function lineup(x: C2, cast: Dancer[], w: number, h: number, dpr: number,
+       puff(x, px, py, 74 * z, 14 * z, "#3a1c4a", 0.42);
+-      const blink = (t * 0.9 + i * 1.37) % 4 < 0.12;
++      const blink = (t * 0.9 + 0.3 + i * 1.37) % 4 < 0.12;
+       return { d, x: px, y: py, s: METRE * z, pose: cast.length > 1 && mood !== "sad" && mood !== "sing" ? posed(d.id, i + cast[0]!.id, t) : idle(t, d.id % 5), mood: blink && t ? "blink" : mood, still: !t };
+@@ -185,3 +185,3 @@ export function perform(x: C2, o: Show, w: number, h: number, dpr: number, t: nu
+     puff(x, px, py, 84 * z, 17 * z, "#4a2a72", 0.42);
+-    const blink = (t + i * 1.37) % 3.7 < 0.1;
++    const blink = (t + 0.3 + i * 1.37) % 3.7 < 0.1;
+     return { d: o.cast[i]!, x: w / 2 + (px - cx) * zoom, y: foot + (py - cy) * zoom, s: METRE * z * zoom, pose: d.pose, sure: beat >= 0 && !o.skill, mood: d.oops ? "sad" : d.sings ? (beat % 1 < 0.7 ? "sing" : "calm") : blink ? "blink" : beat % 16 > 14 ? "joy" : "smile" };
+--- a/src/ui/Release.tsx
++++ b/src/ui/Release.tsx
+@@ -76,6 +76,6 @@ export function Release({ id }: { id: number }) {
+       {flop ? null : (
+-        <ul className="grid gap-1">
++        <ul className={`grid gap-1 ${songs.length > 1 ? "grid-cols-2" : ""}`}>
+           {songs.map((x) => (
+-            <li key={x.title} className="flex items-center gap-2 rounded-2xl bg-panel px-3 py-1.5 text-sm">
+-              <b className="min-w-0 flex-1 truncate">{x.title}</b>
++            <li key={x.title} className="flex flex-wrap items-center gap-x-2 rounded-2xl bg-panel px-3 py-1 text-sm">
++              <b className={`min-w-0 truncate ${songs.length > 1 ? "basis-full" : "flex-1"}`}>{x.title}</b>
+               {x.hit ? <span className="rounded-full bg-accent px-2 text-xs font-bold text-paper">{hitName(x)}</span> : null}
+@@ -94,4 +94,6 @@ export function Release({ id }: { id: number }) {
+       )}
++      <div className={`grid gap-2 ${flop ? "" : "grid-cols-2"}`}>
+       {flop ? null : <Btn onClick={() => { home(0); go({ k: "group", id }); go({ k: "clips", id, who: 6 }); }}>Meet the press</Btn>}
+       <Btn kind="main" onClick={() => { home(flop ? 1 : 0); if (!flop) go({ k: "group", id }); }}>{flop ? "Back to the trainees" : "Continue"}</Btn>
++      </div>
+     </Screen>
+--- a/src/ui/Studio.tsx
++++ b/src/ui/Studio.tsx
+@@ -115,3 +115,3 @@ export function Home() {
+       </button>
+-      {other?.v ? <Btn onClick={() => go(other.v!)} className="justify-between! gap-3 px-4!"><span className="text-left">{other.t}</span><span className="truncate text-xs font-normal rail:whitespace-normal rail:text-right">{other.d}</span></Btn> : null}
++      {other?.v ? <Btn onClick={() => go(other.v!)} className="justify-between! gap-3 px-4! lg:tall:flex-col lg:tall:gap-0"><span className="text-left">{other.t}</span><span className="truncate text-xs font-normal rail:whitespace-normal rail:text-right lg:tall:text-center">{other.d}</span></Btn> : null}
+       <div className="grid grid-cols-3 gap-1.5">
+@@ -196,4 +196,4 @@ export function Groups() {
+           {s.groups.map((g) => (
+-            <button key={g.id} type="button" onClick={() => go({ k: "group", id: g.id })} className="flex min-h-0 overflow-hidden rounded-2xl bg-panel text-left active:scale-[.98]">
+-              <span className="pointer-events-none h-full w-2/5 shrink-0 pad:w-1/2 lg:w-3/5">
++            <button key={g.id} type="button" onClick={() => go({ k: "group", id: g.id })} className="flex min-h-0 overflow-hidden rounded-2xl bg-panel text-left active:scale-[.98] side:only:col-span-2">
++              <span className="pointer-events-none h-full w-2/5 shrink-0 pad:w-1/2 lg:w-1/2">
+                 <Art label="" draw={(x, w, h, dpr) => { room(x, w, h, g.c1, g.c2); lineup(x, cast(front(crew(s, g.members), g.leader), g.era.fits), w, h, dpr, 0, 0, "smile", 0.97); }} />
+@@ -203,4 +203,4 @@ export function Groups() {
+                 <span className="text-sm leading-tight text-muted">{state(g)}</span>
+-                <span className="truncate text-sm"><b>{big(g.fans)}</b> fans, <b>{won(g.purse)}</b></span>
+-                <span className="truncate text-sm text-muted">{PLANS[g.plan]!.n} this week</span>
++                <span className="text-sm leading-tight"><b>{big(g.fans)}</b> fans, <b>{won(g.purse)}</b></span>
++                <span className="text-sm leading-tight text-muted">{PLANS[g.plan]!.n} this week</span>
+               </span>
