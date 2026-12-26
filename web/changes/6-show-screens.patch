@@ -1,0 +1,323 @@
+--- a/src/ui/Cast.tsx
++++ b/src/ui/Cast.tsx
+@@ -5,6 +5,8 @@ import { eye, lineup, perform, type Show as Stage } from "../art/stage.ts";
+ import { lines, SLIPS, slips } from "../art/troupe.ts";
+-import { type Player, play, sections, stop } from "../audio/synth.ts";
++import { singer } from "../audio/sing.ts";
++import { type Player, play, sections, stop, type Sung } from "../audio/synth.ts";
++import { shares, sing, spot, stageLines, tune, words as sungWords } from "../audio/team.ts";
+ import { COACHES, CONCEPTS, COVER_SONGS, FANDOMS, GENRES, GROUP_NAMES, STATS } from "../game/data.ts";
+-import { balance, canReopen, coachDay, cover, crew, type Draft, draft, type Idol, endRound, form, front, isFresh, launchCost, line, lookOf, mixTeams, mostly, openShow, pick, reopen, rnd, shift, side, SIZE, startPractice, suggest, swapKind, type Song, type Team, who, won } from "../game/engine.ts";
+-import { Age, Art, Bar, Btn, cast, Colour, Face, Field, Parts, Pick, room, Screen, step, Tabs, useGame } from "./kit.tsx";
++import { autoCoach, autoHeart, balance, bestCoach, canReopen, coachDay, cover, crew, type Draft, draft, type Idol, endRound, form, front, isFresh, launchCost, line, lookOf, mixTeams, mostly, openShow, pick, reopen, rnd, shift, side, SIZE, skipShow, startPractice, suggest, swapKind, type Song, type Team, TEAM_MAX, teamRange, who, won } from "../game/engine.ts";
++import { Age, Art, Bar, Btn, cast, Colour, Face, Field, Parts, Pages, Pick, room, Screen, step, Tabs, useGame } from "./kit.tsx";
+ 
+@@ -13,4 +15,6 @@ export const useQuiet = () => useEffect(() => stop, []);
+ 
++/** A show team that sings its own song: which song, who takes which line, and the people themselves. */
++type Sing = { song: number; who: number[][]; m: Idol[] };
+ /** A song played by dancers. Calls back when it ends or is skipped. */
+-export function Performance({ show, song, long, title, names, onEnd }: { show: Stage; song: Song; long: boolean; title: string; names?: (id: number) => string; onEnd: () => void }) {
++export function Performance({ show, song, long, title, names, onEnd, sung, onAll }: { show: Stage; song: Song; long: boolean; title: string; names?: (id: number) => string; onEnd: () => void; sung?: Sing; /** Skips every performance that is left. */ onAll?: () => void }) {
+   const { muted } = useGame();
+@@ -24,5 +28,20 @@ export function Performance({ show, song, long, title, names, onEnd }: { show: S
+   const cam = useRef(eye());
+-  const [stage] = useState<Stage>(() => ({ ...show, lines: lines(song.parts, sections(long), show.cast.length) }));
++  const [stage] = useState<Stage>(() => ({ ...show, lines: sung ? stageLines(sung.who) : lines(song.parts, sections(long), show.cast.length) }));
++  const boy = !!sung?.m[0]?.man;
++  const [track, setTrack] = useState<Sung>();
++  const [at, setAt] = useState<ReturnType<typeof spot>>();
++  // Their voices are made while you look at the stage. Without sound, or when it takes too long, the tune will do.
++  useEffect(() => {
++    if (!sung || go) return;
++    let gone = false;
++    const plain = () => { if (!gone) setTrack((v) => v ?? tune(sung.song, boy)); };
++    if (muted) return plain();
++    setTrack(undefined);
++    const wait = window.setTimeout(plain, 9000);
++    sing(sung.song, sung.who, sung.m.map((i) => [i.id, singer(i)]), () => gone).then((v) => { if (!gone) setTrack(v); }).catch(plain).finally(() => window.clearTimeout(wait));
++    return () => { gone = true; window.clearTimeout(wait); };
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [muted]);
+   const start = () => {
+-    player.current = play(song, { muted, what: long, low: show.cast.filter((d) => d.look.man).length * 2 > show.cast.length });
++    player.current = play(song, { muted, what: sung ? "team" : long, sung: track, low: show.cast.filter((d) => d.look.man).length * 2 > show.cast.length });
+     setGo(true);
+@@ -43,3 +62,4 @@ export function Performance({ show, song, long, title, names, onEnd }: { show: S
+       const k = p.at(b).kind;
+-      setWords(k === "verse" ? song.words[0] : k === "chorus" ? song.words[1] : k === "rap" ? song.words[2] : "");
++      if (sung) setAt((v) => { const n = spot(sung.song, b); return n?.k === v?.k && n?.at === v?.at ? v : n; });
++      else setWords(k === "verse" ? song.words[0] : k === "chorus" ? song.words[1] : k === "rap" ? song.words[2] : "");
+       if (!names || !stage.skill) return;
+@@ -47,5 +67,6 @@ export function Performance({ show, song, long, title, names, onEnd }: { show: S
+       setNote(now.length ? ((v) => `${names(v.id)} ${SLIPS[v.kind]}`)(now[Math.floor(((b % 8) - 1.5) / 5.5 * now.length)] ?? now[0]!) : "");
+-    }, 200);
++    }, sung ? 80 : 200);
+     return () => window.clearInterval(timer);
+   });
++  const now = sung && at && sungWords(sung.song, at.k);
+   return (
+@@ -63,8 +84,14 @@ export function Performance({ show, song, long, title, names, onEnd }: { show: S
+       />
+-      <p className="pointer-events-none absolute inset-x-4 bottom-20 text-center text-base font-bold text-white [text-shadow:0_1px_6px_#000]">{words}</p>
++      {now ? (
++        <div className={`pointer-events-none absolute inset-x-4 text-center font-bold text-white [text-shadow:0_1px_6px_#000] ${onAll ? "bottom-18" : "bottom-20"}`}>
++          <p className="text-sm">{sung.who[at!.k]!.length > 1 ? "Everyone" : names?.(sung.who[at!.k]![0]!)}</p>
++          <p className="text-xl leading-tight" aria-label={now.w.join(" ").replace(/- /g, "")}>{now.w.map((w, k) => <span key={k} className={k === at!.at ? "text-[#ffb3d4] underline" : k < at!.at ? "" : "opacity-60"}>{w.endsWith("-") ? w.slice(0, -1) : `${w} `}</span>)}</p>
++        </div>
++      ) : <p className="pointer-events-none absolute inset-x-4 bottom-20 text-center text-base font-bold text-white [text-shadow:0_1px_6px_#000]">{words}</p>}
+       {note ? <p className="pointer-events-none absolute inset-x-0 top-2 mx-auto w-fit max-w-[92%] rounded-full bg-white/90 px-3 py-1 text-center text-sm font-bold text-[#5d3a6e]">{note}</p> : null}
+       <div className="absolute inset-x-3 bottom-3 mx-auto flex max-w-md gap-2">
+-        {go ? null : <Btn kind="main" className="flex-1" onClick={start}>Start {song.title}</Btn>}
++        {go ? null : <Btn kind="main" off={!!sung && !track} className="min-w-0 flex-1" onClick={start}>{sung && !track ? "Getting the voices ready" : sung ? "Start" : `Start ${song.title}`}</Btn>}
+         {go && names && stage.cast.length > 1 ? <Pick label="Watch" value={one ? names(stage.cast[one - 1]!.id) : "Everyone"} className="min-w-0 flex-1" onStep={(d) => setOne(step(one, d, stage.cast.length + 1))} /> : null}
+         <Btn className={go ? "ml-auto" : ""} onClick={end}>Skip</Btn>
++        {onAll ? <Btn onClick={() => { done.current = true; stop(); onAll(); }}>Skip all</Btn> : null}
+       </div>
+@@ -76,8 +103,8 @@ export function Performance({ show, song, long, title, names, onEnd }: { show: S
+ const Sides = ({ boys, onPick }: { boys: boolean; onPick: (b: boolean) => void }) => <Tabs list={["Girl group", "Boy group"]} value={boys ? 1 : 0} onPick={(i) => onPick(i === 1)} />;
+-const TEAM = [["#f07aa8", "#ffc3da"], ["#6f9be8", "#bfdcff"], ["#e8b04a", "#ffe9ae"]] as const;
+-const LETTER = ["A", "B", "C"];
+-const partsOf = (m: Idol[]) => [m.slice(0, 2).map((i) => i.id), m.map((i) => i.id), m.slice(-1).map((i) => i.id)] as Song["parts"];
++const TEAMS = [["#f07aa8", "#ffc3da"], ["#6f9be8", "#bfdcff"], ["#e8b04a", "#ffe9ae"], ["#6cc3a0", "#c4f0dd"], ["#a98be8", "#dccffa"], ["#f0906c", "#ffd3c2"], ["#5fb8cf", "#bfeaf5"], ["#c58ad0", "#f2d0f5"]] as const;
++const tint = (k: number) => TEAMS[k % TEAMS.length]!;
++const letter = (k: number) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[k % 26]!;
+ /** Who made mistakes on stage, for the marks. */
+ const slipped = (m: Idol[], round: number) => {
+-  const all = slips(lines(partsOf(m), sections(false), m.length), m.map((i) => i.id), m.map((i) => i.s[1] / 100), 32, round);
++  const all = slips(stageLines(shares(m)), m.map((i) => i.id), m.map((i) => i.s[1] / 100), 99, round);
+   const n = m.map((i) => ({ n: i.n, k: all.filter((v) => v.id === i.id).length })).filter((v) => v.k).sort((a, b) => b.k - a.k);
+@@ -85,2 +112,8 @@ const slipped = (m: Idol[], round: number) => {
+ };
++/** How many teams fit on the screen at once, when each needs `tall` pixels. */
++const fits = (tall: number) => {
++  const wide = window.matchMedia?.("(max-height:480px) and (min-width:540px), (min-width:900px)").matches;
++  const n = Math.max(1, Math.floor((window.innerHeight - (wide ? 160 : 215)) / tall));
++  return wide ? 2 * n : Math.max(2, n);
++};
+ export function ShowFlow() {
+@@ -89,3 +122,5 @@ export function ShowFlow() {
+   const [stage, setStage] = useState<"walk" | "marks" | "table">("walk");
+-  const [coach, setCoach] = useState([0, 1, 2]);
++  const [coach, setCoach] = useState<Record<number, number>>({});
++  const [held, setHeld] = useState<number>();
++  const [page, setPage] = useState(0);
+   const [boys, setBoys] = useState(() => (s.last !== undefined && isFresh(s, s.last) ? s.last : isFresh(s, true) ? true : isFresh(s, false) ? false : mostly(s.trainees)));
+@@ -107,5 +142,5 @@ export function ShowFlow() {
+         <li>These are the trainees who passed your audition.</li>
+-        <li>Split them into teams and pick a hit song for each.</li>
++        <li>Split them into teams of five at most, with a song for each team.</li>
+         <li>Send them to coaches for a few months.</li>
+-        <li>Watch them perform, see who works well together, give a heart.</li>
++        <li>Watch them sing and dance, see who works well together, give a heart. You can skip any of it.</li>
+         <li>After three rounds, choose your line-up. The show takes a bit over a year, so everyone has a birthday.</li>
+@@ -113,3 +148,3 @@ export function ShowFlow() {
+       {isFresh(s, boys) ? null : <Btn kind="main" onClick={() => { back(); go({ k: "audition" }); }}>Hold an audition with new people first</Btn>}
+-      <Btn kind="main" off={pool.length < 4 || !isFresh(s, boys)} onClick={() => act((d) => openShow(d, boys))}>{pool.length < 4 ? `You need 4 ${boys ? "boys" : "girls"}` : "Start round 1"}</Btn>
++      <Btn kind="main" off={pool.length < 4 || !isFresh(s, boys)} onClick={() => { setSure(false); act((d) => openShow(d, boys)); }}>{pool.length < 4 ? `You need 4 ${boys ? "boys" : "girls"}` : "Start round 1"}</Btn>
+     </Screen>
+@@ -117,53 +152,83 @@ export function ShowFlow() {
+   const teams = show.teams;
+-  if (show.phase === "teams") return (
+-    <Screen title={`Round ${show.round}: teams`} sub={show.cake || "Tap someone to move them to the next team"} onBack={back}>
+-      <div className={`grid min-h-0 flex-1 gap-1.5 ${teams.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+-        {teams.map((t, k) => (
+-          <div key={LETTER[k]} className="flex min-h-0 flex-col gap-1 rounded-2xl bg-panel p-1.5">
+-            <Btn onClick={() => act((d) => { d.show!.teams[k]!.song = step(t.song, 1, COVER_SONGS.length); })} label={`Team ${LETTER[k]}: change song`} className="flex-col">
+-              <span>Team {LETTER[k]}</span>
+-              <span className="text-[11px] font-normal">{COVER_SONGS[t.song]!.t}, {GENRES[COVER_SONGS[t.song]!.g]!.n}</span>
+-            </Btn>
+-            <div className="grid min-h-0 flex-1 auto-rows-[minmax(0,6rem)] grid-cols-2 gap-1 side:auto-rows-[minmax(0,1fr)] side:grid-cols-4">
+-              {crew(s, t.ids).map((i) => (
+-                <button key={i.id} type="button" onClick={() => act((d) => shift(d, i.id))} className="relative flex min-h-0 flex-col overflow-hidden rounded-lg bg-paper active:scale-95">
+-                  <Age i={i} />
+-                  <Face d={lookOf(i)} c={TEAM[k]![1]} className="min-h-0 w-full flex-1" />
+-                  <span className="w-full truncate text-center text-[11px] font-bold">{i.n}</span>
++  const walk = () => { setTurn(0); setStage("walk"); setCoach({}); setPage(0); setHeld(undefined); };
++  if (show.phase === "teams") {
++    const per = fits(120);
++    const pages = Math.ceil(teams.length / per);
++    const now = Math.min(page, pages - 1);
++    const [least, most] = teamRange(pool.length);
++    const more = (n: number) => { act((d) => mixTeams(d, n)); setHeld(undefined); };
++    const tap = (id: number, k: number) => {
++      if (held === undefined || held === id || teams[k]!.ids.includes(held)) return setHeld(held === id ? undefined : id);
++      act((d) => shift(d, held, k, id));
++      setHeld(undefined);
++    };
++    return (
++      <Screen title={`Round ${show.round}: ${teams.length} teams`} sub={held !== undefined ? `Tap someone in another team to swap with ${who(s, held)?.n}, or a free place` : show.cake || `${pool.length} trainees, at most ${TEAM_MAX} in a team. Tap someone to move them.`} onBack={back}>
++        <div className="grid min-h-0 flex-1 auto-rows-[minmax(0,11rem)] content-center gap-1.5 side:grid-cols-2">
++          {teams.slice(now * per, now * per + per).map((t, j) => {
++            const k = now * per + j;
++            return (
++              <div key={k} className="flex min-h-0 flex-col gap-1 rounded-2xl bg-panel p-1.5">
++                <button type="button" onClick={() => act((d) => { d.show!.teams[k]!.song = step(t.song, 1, COVER_SONGS.length); })} aria-label={`Team ${letter(k)}: change song`} className="flex min-h-11 items-center gap-2 rounded-xl px-1 text-left text-sm leading-tight active:scale-[.98]">
++                  <span className="grid size-8 shrink-0 place-items-center rounded-full font-display font-bold text-[#4a2c3a]" style={{ background: tint(k)[1] } /* dynamic: the team's colour */}>{letter(k)}</span>
++                  <span className="min-w-0 flex-1"><b className="block truncate">{COVER_SONGS[t.song]!.t}</b><span className="text-xs text-muted">{GENRES[COVER_SONGS[t.song]!.g]!.n}</span></span>
++                  <span className="shrink-0 text-xs text-accent">Change song</span>
+                 </button>
+-              ))}
+-            </div>
+-          </div>
+-        ))}
+-      </div>
+-      <div className="grid grid-cols-3 gap-1.5">
+-        <Btn onClick={() => act((d) => mixTeams(d, teams.length))}>Mix them</Btn>
+-        <Btn off={teams.flatMap((t) => t.ids).length < 6} onClick={() => act((d) => mixTeams(d, teams.length === 3 ? 2 : 3))}>{teams.length === 3 ? "2 teams" : "3 teams"}</Btn>
+-        <Btn kind="main" off={teams.some((t) => t.ids.length < 2)} onClick={() => act(startPractice)}>Practise</Btn>
+-      </div>
+-    </Screen>
+-  );
+-  if (show.phase === "practice") return (
+-    <Screen title={`Practice, month ${(show.round - 1) * 4 + show.day}`} sub={show.cake || "Choose a coach for each team"} onBack={back}>
+-      <div className="flex min-h-0 flex-1 flex-col justify-center gap-1.5 side:flex-row">
+-        {teams.map((t, k) => {
+-          const g = GENRES[COVER_SONGS[t.song]!.g]!;
+-          const need = STATS.slice(0, 3).filter((_, j) => g.w[j as 0] >= 4).join(" and ");
+-          return (
+-            <div key={LETTER[k]} className="min-h-0 flex-1 overflow-hidden rounded-2xl bg-panel p-2 side:flex side:flex-col side:justify-center">
+-              <div className="mb-1 flex items-center gap-2">
+-                <span className="min-w-0 flex-1 text-sm leading-tight"><b>Team {LETTER[k]}</b>, {COVER_SONGS[t.song]!.t}<span className="block text-xs text-muted">Needs {need.toLowerCase()}. Energy {Math.round(crew(s, t.ids).reduce((a, i) => a + i.en, 0) / Math.max(1, t.ids.length))}, mood {Math.round(t.mood)}.</span></span>
++                <div className="grid min-h-0 flex-1 grid-cols-5 gap-1">
++                  {crew(s, t.ids).map((i) => (
++                    <button key={i.id} type="button" aria-pressed={held === i.id} onClick={() => tap(i.id, k)} className={`relative flex min-h-0 flex-col overflow-hidden rounded-lg bg-paper active:scale-95 ${held === i.id ? "ring-3 ring-accent" : ""}`}>
++                      <Age i={i} />
++                      <Face d={lookOf(i)} c={tint(k)[1]} className="min-h-0 w-full flex-1" />
++                      <span className="w-full truncate text-center text-[11px] font-bold">{i.n}</span>
++                    </button>
++                  ))}
++                  {t.ids.length < TEAM_MAX ? <button type="button" disabled={held === undefined || t.ids.includes(held)} onClick={() => { act((d) => shift(d, held!, k)); setHeld(undefined); }} aria-label={`Free place in team ${letter(k)}`} className="grid min-h-0 place-items-center rounded-lg border-2 border-dashed border-line text-lg text-muted enabled:border-accent enabled:text-accent">+</button> : null}
++                </div>
+               </div>
+-              <div className="mb-1 grid grid-cols-4 gap-1 text-center text-[11px] leading-tight text-muted">
+-                {t.learn.map((v, j) => <span key={COACHES[j]!.n}><b className="text-ink">{Math.round(v)}</b> {COACHES[j]!.n}</span>)}
++            );
++          })}
++        </div>
++        <Pages page={now} pages={pages} onPage={setPage} />
++        <div className="grid grid-cols-4 gap-1.5">
++          <Btn className="px-1 text-xs" off={teams.length <= least} onClick={() => more(teams.length - 1)}>Fewer teams</Btn>
++          <Btn className="px-1 text-xs" off={teams.length >= most} onClick={() => more(teams.length + 1)}>More teams</Btn>
++          <Btn className="px-1 text-xs" onClick={() => more(teams.length)}>Mix them</Btn>
++          <Btn className="px-1 text-xs" on={sure} onClick={() => { if (!sure) return setSure(true); setSure(false); act(skipShow); walk(); go({ k: "form" }); }}>{sure ? "Yes, skip it" : "Skip show"}</Btn>
++        </div>
++        <Btn kind="main" off={teams.some((t) => t.ids.length < 2)} onClick={() => { act(startPractice); walk(); }}>{teams.some((t) => t.ids.length < 2) ? "Every team needs two people" : "Practise"}</Btn>
++      </Screen>
++    );
++  }
++  if (show.phase === "practice") {
++    const per = Math.min(4, fits(148));
++    const pages = Math.ceil(teams.length / per);
++    const now = Math.min(page, pages - 1);
++    const pickOf = (k: number) => coach[k] ?? bestCoach(s, teams[k]!);
++    return (
++      <Screen title={`Practice, month ${(show.round - 1) * 4 + show.day}`} sub={show.cake || "Each team has a coach already. Change any you like."} onBack={back}>
++        <div className="grid min-h-0 flex-1 auto-rows-[minmax(0,auto)] content-center gap-1.5 side:grid-cols-2">
++          {teams.slice(now * per, now * per + per).map((t, j) => {
++            const k = now * per + j;
++            const g = GENRES[COVER_SONGS[t.song]!.g]!;
++            const need = STATS.slice(0, 3).filter((_, j) => g.w[j as 0] >= 4).join(" and ");
++            return (
++              <div key={k} className="min-h-0 overflow-hidden rounded-2xl bg-panel p-2">
++                <p className="mb-1 text-sm leading-tight"><b>Team {letter(k)}</b>, {COVER_SONGS[t.song]!.t}<span className="block text-xs text-muted">Needs {need.toLowerCase()}. Energy {Math.round(crew(s, t.ids).reduce((a, i) => a + i.en, 0) / Math.max(1, t.ids.length))}, mood {Math.round(t.mood)}.</span></p>
++                <div className="mb-1 grid grid-cols-4 gap-1 text-center text-[11px] leading-tight text-muted">
++                  {t.learn.map((v, j) => <span key={COACHES[j]!.n}><b className="text-ink">{Math.round(v)}</b> {COACHES[j]!.n}</span>)}
++                </div>
++                <Pick label={COACHES[pickOf(k)]!.d} value={`${COACHES[pickOf(k)]!.n}${pickOf(k) < 4 ? " coach" : ""}`} onStep={(d) => setCoach({ ...coach, [k]: step(pickOf(k), d, COACHES.length) })} className="bg-paper!" />
++                {t.log ? <p className="mt-1 truncate text-xs text-muted">{t.log}</p> : null}
+               </div>
+-              <Pick label={COACHES[coach[k]!]!.d} value={`${COACHES[coach[k]!]!.n}${coach[k]! < 4 ? " coach" : ""}`} onStep={(d) => setCoach(coach.map((c, j) => (j === k ? step(c, d, COACHES.length) : c)))} className="bg-paper!" />
+-              <p className="mt-1 line-clamp-2 min-h-4 text-xs text-muted">{t.log}</p>
+-            </div>
+-          );
+-        })}
+-      </div>
+-      <Btn kind="main" onClick={() => { act((d) => coachDay(d, coach)); setTurn(0); setStage("walk"); }}>{show.day === 3 ? "Last practice, then the stage" : "Practise"}</Btn>
+-    </Screen>
+-  );
++            );
++          })}
++        </div>
++        <Pages page={now} pages={pages} onPage={setPage} />
++        <div className="grid grid-cols-2 gap-1.5">
++          <Btn onClick={() => { act(autoCoach); walk(); }}>Skip practice</Btn>
++          <Btn kind="main" onClick={() => { act((d) => coachDay(d, d.show!.teams.map((_, k) => pickOf(k)))); setTurn(0); setStage("walk"); setCoach({}); }}>{show.day === 3 ? "Last one, then the stage" : "Practise"}</Btn>
++        </div>
++      </Screen>
++    );
++  }
+   if (show.phase === "perform") {
+@@ -171,11 +236,12 @@ export function ShowFlow() {
+     const m = crew(s, t.ids);
++    // Whoever did best gets the heart in teams you didn't watch
++    const all = () => { act((d) => d.show!.teams.slice(turn).forEach(autoHeart)); setStage("table"); };
+     if (stage === "walk") {
+       const song = cover(t.song);
+-      song.parts = partsOf(m);
+       const feel = GENRES[song.genre]!.feel;
+       const moves = MOVES.flatMap((v, i) => (v.feel === feel ? [i] : []));
+-      return <Performance key={`${show.round}-${turn}`} title={`Team ${LETTER[turn]}`} song={song} long={false} names={(id) => who(s, id)?.n ?? ""} onEnd={() => setStage("marks")} show={{ cast: cast(m), moves, form: m.length < 4 ? 1 : 0, c1: TEAM[turn]![0], c2: TEAM[turn]![1], fans: 0, skill: m.map((i) => i.s[1] / 100), take: show.round }} />;
++      return <Performance key={`${show.round}-${turn}`} title={`Team ${letter(turn)}`} song={song} long={false} sung={{ song: t.song, who: shares(m), m }} onAll={all} names={(id) => who(s, id)?.n ?? ""} onEnd={() => setStage("marks")} show={{ cast: cast(m), moves, form: m.length < 4 ? 1 : 0, c1: tint(turn)[0], c2: tint(turn)[1], fans: 0, skill: m.map((i) => i.s[1] / 100), take: show.round }} />;
+     }
+     if (stage === "marks") return (
+-      <Screen title={`Team ${LETTER[turn]}: ${t.score} points`} sub={`${COVER_SONGS[t.song]!.t}, best on stage: ${who(s, t.mvp!)?.n ?? ""}`}>
++      <Screen title={`Team ${letter(turn)}: ${t.score} points`} sub={`${COVER_SONGS[t.song]!.t}, best on stage: ${who(s, t.mvp!)?.n ?? ""}`}>
+         <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5 side:grid side:grid-cols-2">
+@@ -188,7 +254,7 @@ export function ShowFlow() {
+             <p className="text-xs font-bold">Give your heart to one of them</p>
+-            <div className="grid grid-cols-4 gap-1">
+-              {m.slice(0, 8).map((i) => (
++            <div className="grid grid-cols-5 gap-1">
++              {m.map((i) => (
+                 <button key={i.id} type="button" aria-pressed={t.heart === i.id} onClick={() => act((d) => { d.show!.teams[turn]!.heart = i.id; })} className={`relative flex h-19 flex-col overflow-hidden rounded-lg bg-panel ${t.heart === i.id ? "ring-3 ring-accent" : ""} side:h-14`}>
+                   <Age i={i} />
+-                  <Face d={lookOf(i)} mood="smile" c={TEAM[turn]![1]} className="min-h-0 w-full flex-1" />
++                  <Face d={lookOf(i)} mood="smile" c={tint(turn)[1]} className="min-h-0 w-full flex-1" />
+                   <span className="w-full truncate text-center text-[11px] font-bold">{t.heart === i.id ? "♥ " : ""}{i.n}</span>
+@@ -199,5 +265,6 @@ export function ShowFlow() {
+         </div>
+-        <div className="grid grid-cols-2 gap-1.5">
++        <div className={`grid gap-1.5 ${turn + 1 < teams.length ? "grid-cols-3" : "grid-cols-2"}`}>
+           <Btn onClick={() => setStage("walk")}>Watch again</Btn>
+-          <Btn kind="main" onClick={() => { if (turn + 1 < teams.length) { setTurn(turn + 1); setStage("walk"); } else setStage("table"); }}>{turn + 1 < teams.length ? `Next: team ${LETTER[turn + 1]}` : "Round result"}</Btn>
++          {turn + 1 < teams.length ? <Btn onClick={all}>Skip the rest</Btn> : null}
++          <Btn kind="main" onClick={() => { if (turn + 1 < teams.length) { setTurn(turn + 1); setStage("walk"); } else setStage("table"); }}>{turn + 1 < teams.length ? `Next: team ${letter(turn + 1)}` : "Round result"}</Btn>
+         </div>
+@@ -208,7 +275,9 @@ export function ShowFlow() {
+       <Screen
+-        title={`Team ${LETTER[teams.indexOf(best[0]!)]} wins round ${show.round}`}
+-        sub={best.map((b) => `Team ${LETTER[teams.indexOf(b)]} ${b.score}`).join(", ")}
+-        art={<Art live label="The winning team" draw={(x, w, h, dpr, time) => { room(x, w, h, TEAM[teams.indexOf(best[0]!)]![0], TEAM[teams.indexOf(best[0]!)]![1]); lineup(x, cast(front(crew(s, best[0]!.ids))), w, h, dpr, time, 0, "smile"); }} />}
++        title={`Team ${letter(teams.indexOf(best[0]!))} wins round ${show.round}`}
++        art={<Art live label="The winning team" draw={(x, w, h, dpr, time) => { room(x, w, h, tint(teams.indexOf(best[0]!))[0], tint(teams.indexOf(best[0]!))[1]); lineup(x, cast(front(crew(s, best[0]!.ids))), w, h, dpr, time, 0, "smile"); }} />}
+       >
+-        <p className="rounded-2xl bg-panel p-3 text-sm">{show.round < 3 ? `Month ${show.round * 4} of the show. Mix the teams again to learn who else fits.` : "That was the final round. You have seen everyone. Now choose who debuts."}</p>
++        <ol className={`grid gap-x-3 gap-y-0.5 rounded-2xl bg-panel p-2 text-sm ${best.length > 3 ? "grid-cols-2" : ""}`}>
++          {best.map((b, j) => <li key={j} className="flex min-w-0 gap-1"><b>{j + 1}.</b><span className="min-w-0 flex-1 truncate">Team {letter(teams.indexOf(b))}, {b.heart ? `♥ ${who(s, b.heart)?.n ?? ""}` : who(s, b.mvp!)?.n ?? ""}</span><b>{b.score}</b></li>)}
++        </ol>
++        <p className="text-sm">{show.round < 3 ? `Month ${show.round * 4} of the show. Mix the teams again to learn who else fits.` : "That was the final round. You have seen everyone. Now choose who debuts."}</p>
+         {show.round < 3 ? (
+@@ -216,3 +285,3 @@ export function ShowFlow() {
+             <Btn onClick={() => { act((d) => { endRound(d); d.show!.phase = "done"; d.helped |= 1; }); go({ k: "form" }); }}>Finish early</Btn>
+-            <Btn kind="main" onClick={() => { act(endRound); setTurn(0); setStage("walk"); }}>Next round</Btn>
++            <Btn kind="main" onClick={() => { act(endRound); walk(); }}>Next round</Btn>
+           </div>
+@@ -238,2 +307,3 @@ export function Form() {
+   const [page, setPage] = useState(0);
++  const [sheet, setSheet] = useState(0);
+   const m = crew(s, d.ids);
+@@ -249,3 +319,3 @@ export function Form() {
+     <Screen title="Choose the line-up" sub={Object.keys(points).length ? "Best of the show first. Ages are on the pictures" : `${d.ids.length} of ${size} picked`} onBack={back}>
+-      {isFresh(s, !boys) ? <Sides boys={boys} onPick={(b) => { setBoys(b); setSize(Math.min(5, side(s, b).length)); setD({ ...d, ids: [] }); }} /> : null}
++      {isFresh(s, !boys) ? <Sides boys={boys} onPick={(b) => { setBoys(b); setSheet(0); setSize(Math.min(5, side(s, b).length)); setD({ ...d, ids: [] }); }} /> : null}
+       <div className="flex gap-1.5">
+@@ -255,3 +325,3 @@ export function Form() {
+       <div className={`grid min-h-0 flex-1 auto-rows-fr ${list.length > 24 ? "grid-cols-6" : list.length > 16 ? "grid-cols-5" : "grid-cols-4"} gap-1 side:grid-cols-8`}>
+-        {list.map((i) => {
++        {list.slice(sheet * 30, sheet * 30 + 30).map((i) => {
+           const on = d.ids.includes(i.id);
+@@ -268,2 +338,3 @@ export function Form() {
+       </div>
++      <Pages label="Trainees" page={sheet} pages={Math.ceil(list.length / 30)} onPage={setSheet} />
+       <div className="rounded-2xl bg-panel p-2">
