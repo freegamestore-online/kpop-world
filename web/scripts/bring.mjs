@@ -1,0 +1,47 @@
+// Brings in the game's source before each build. K-pop-World began at another address, and the files that have
+// not changed since the move are read from there, at one fixed commit. Files named in OURS live in this
+// repository and are left alone: when you change a file, add it here in full and put its path in the list.
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const FROM = "https://codeload.github.com/freegamestore-online/budgie-kpop-studio/tar.gz/";
+const COMMIT = "694d65c091969fcc4871f38386e09deeb53f137d";
+/** Paths under web/ that this repository has its own version of. */
+const OURS = new Set(["scripts/bring.mjs", "scripts/check-styling.mjs"]);
+
+const web = fileURLToPath(new URL("..", import.meta.url));
+const box = mkdtempSync(join(tmpdir(), "source-"));
+try {
+  let pack;
+  for (let go = 1; !pack; go++) {
+    try {
+      const r = await fetch(FROM + COMMIT);
+      if (!r.ok) throw new Error(`The source answered ${r.status}`);
+      pack = Buffer.from(await r.arrayBuffer());
+    } catch (e) {
+      if (go > 3) throw e;
+      await new Promise((done) => setTimeout(done, go * 2000));
+    }
+  }
+  writeFileSync(join(box, "pack.tgz"), pack);
+  execFileSync("tar", ["-xzf", "pack.tgz"], { cwd: box });
+  const old = join(box, `budgie-kpop-studio-${COMMIT}`, "web");
+  let n = 0;
+  for (const part of ["src", "scripts", "public/refresh.js"]) {
+    cpSync(join(old, part), join(web, part), {
+      recursive: true,
+      filter: (from) => {
+        const path = relative(old, from).split(sep).join("/");
+        if (OURS.has(path) && existsSync(join(web, path))) return false;
+        if (/\.\w+$/.test(path)) n++;
+        return true;
+      },
+    });
+  }
+  console.log(`Brought in ${n} files.`);
+} finally {
+  rmSync(box, { recursive: true, force: true });
+}
