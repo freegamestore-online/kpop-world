@@ -1,0 +1,176 @@
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -68,3 +68,3 @@ export default function App() {
+               </p>
+-              <p>Every trainee, group, company, brand and new song here is invented. The music is made by the game itself. The 3D people are built from the free (CC0) sample characters that VRoid gives away. The trainees' answers were written for the game, and no AI service is used. The audition voices are real singers from VocalSet by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo (licence CC BY 4.0), cut and changed for each trainee. "Row, Row, Row Your Boat" is a song from 1852 that anyone may sing. The fans are part of the game, and your letters never leave this device.</p>
++              <p>Every trainee, group, company, brand and new song here is invented. The music is made by the game itself, and the producers' songs are sung by computer voices made with Kokoro (Apache 2.0). The 3D people are built from the free (CC0) sample characters that VRoid gives away. The trainees' answers were written for the game, and no AI service is used. The audition voices are real singers from VocalSet by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo (licence CC BY 4.0), cut and changed for each trainee. "Row, Row, Row Your Boat" is a song from 1852 that anyone may sing. The fans are part of the game, and your letters never leave this device.</p>
+             </div>
+--- a/src/game/clips.ts
++++ b/src/game/clips.ts
+@@ -1,2 +1,3 @@
+ // The video app in the game. Everyone who likes or comments is made up by the game, and nothing leaves the device.
++import { hitName, push } from "./desk.ts";
+ import { clamp, type Era, type Group, int, mean, rnd, shuffle, type State } from "./core.ts";
+@@ -74,2 +75,3 @@ export function post(s: State, g: Group, kind: number, star: number, line: numbe
+     era.heat = Math.min(118, Math.max(era.heat + 24 - again * 6, 70 - again * 10));
++    if (push(era.song, own ? 3 : 8)) say(s, `${era.song.title} by ${g.name} is now a ${hitName(era.song).toLowerCase()}!`);
+     s.chart = rank(s);
+--- a/src/game/core.ts
++++ b/src/game/core.ts
+@@ -14,2 +14,10 @@ export type Song = {
+   by?: string;
++  /** Which of the producers' songs this is. Songs from older saves have none. */
++  track?: number;
++  /** Sung by boys. */
++  low?: boolean;
++  /** How strong the song is, 25 to 98. The producers only hint at it. */
++  v?: number;
++  /** Once it is out: how popular it is, whether that makes it a hit (1) or a big one (2), how often it was played, since which week, and how warm an album song still is. */
++  pop?: number; hit?: 1 | 2; plays?: number; week?: number; heat?: number;
+ };
+@@ -17,3 +25,3 @@ export type Result = { week: number; total: number; parts: Part[]; money: number
+ export type Part = { n: string; got: number; max: number; why: string };
+-export type Era = { concept: number; song: Song; moves: number[]; form: number; fits: Record<number, Fit>; cover: Cover; done: boolean[]; heat: number; /** How curious the videos made people before it came out. */ buzz?: number; prac?: Practice; result?: Result };
++export type Era = { concept: number; song: Song; moves: number[]; form: number; fits: Record<number, Fit>; cover: Cover; done: boolean[]; heat: number; /** How curious the videos made people before it came out. */ buzz?: number; /** The other songs on the album, and what the album is called. */ more?: Song[]; name?: string; /** Still needs a song from the producers. */ ask?: boolean; prac?: Practice; result?: Result };
+ export type Goods = { on: boolean; price: number; sold: number };
+@@ -27,3 +35,3 @@ export type Group = {
+   id: number; name: string; fandom: string; c1: string; c2: string; members: number[]; leader: number; logo: Logo; purse: number; fans: number; love: number;
+-  era: Era; past: Era[]; plan: number; stick: Stick; goods: Goods[]; tee: { c: string; pat: number }; card: { bg: number; mood: number }; letters: Letter[]; promise?: { week: number; title: string }; born: number; log: string[]; /** Brands and TV shows, once a song is out. */ work?: Work; /** Their videos, newest first. */ feed?: Clip[]; /** Who is resting at home. */ away?: Away[];
++  era: Era; past: Era[]; plan: number; stick: Stick; goods: Goods[]; tee: { c: string; pat: number }; card: { bg: number; mood: number }; letters: Letter[]; promise?: { week: number; title: string }; born: number; log: string[]; /** Brands and TV shows, once a song is out. */ work?: Work; /** Their videos, newest first. */ feed?: Clip[]; /** Who is resting at home. */ away?: Away[]; /** What the producers are playing them, and what was taken so far. */ desk?: { list: number[]; size: 1 | 4; took: number[]; week: number };
+ };
+@@ -38,5 +46,5 @@ export type Line = [who: 0 | 1 | 2, text: string];
+ export type Past = { name: string; fandom: string; c1: string; c2: string; logo: Logo; weeks: number; best: number; fans: number; why: string };
+-export type Row = { t: string; by: string; heat: number; mine?: number };
++export type Row = { t: string; by: string; heat: number; mine?: number; hit?: 1 | 2 };
+ export type State = {
+-  v: 1; company: string; r: number; next: number; week: number; /** The day it is, counted from the first January. */ day?: number; cash: number; trainees: Idol[]; signed: Idol[]; groups: Group[]; past: Past[]; trend: number;
++  v: 1; /** Makes the producers' best songs different in every game. */ salt?: number; company: string; r: number; next: number; week: number; /** The day it is, counted from the first January. */ day?: number; cash: number; trainees: Idol[]; signed: Idol[]; groups: Group[]; past: Past[]; trend: number;
+   show?: Show; hall?: Hall; /** The audition just finished, which can be opened again until the show starts. */ before?: Queue & { ids: number[]; paid?: number }; /** Everyone who ever stood in the audition room. */ met?: string[]; /** What they looked like, so that new people look new too. */ faces?: string[]; /** Which changes an old save has been through. */ tidy?: number; last?: boolean; /** How you look in the practice room mirrors. */ me?: number; audition: Idol[]; bonds: Record<string, number>; seen: Record<string, true>; rooms: number[]; chart: Row[]; news: string[]; goals: number[]; over?: boolean; helped: number;
+@@ -84,3 +92,3 @@ export function begin(company: string, seed: number, boys = false): State {
+   const s: State = {
+-    v: 1, company, r: seed | 0, next: 1, week: 1, cash: START, trainees: [], signed: [], groups: [], past: [], trend: 0, audition: [], bonds: {}, seen: {},
++    v: 1, salt: seed | 0, company, r: seed | 0, next: 1, week: 1, cash: START, trainees: [], signed: [], groups: [], past: [], trend: 0, audition: [], bonds: {}, seen: {},
+     rooms: [0, 0, 0, 0], chart: [], news: [`${company} opens its doors.`], goals: [], helped: 0,
+--- a/src/game/engine.ts
++++ b/src/game/engine.ts
+@@ -4,2 +4,3 @@ export * from "./people.ts";
+ export * from "./score.ts";
++export * from "./desk.ts";
+ export * from "./groups.ts";
+--- a/src/game/groups.ts
++++ b/src/game/groups.ts
+@@ -6,4 +6,5 @@ import { CONCEPTS, FANDOMS, GENRES, GROUP_NAMES, LETTERS } from "./data.ts";
+ import { crew, isFresh, side } from "./people.ts";
++import { air, eraSongs } from "./desk.ts";
+ import { present, rehearsed, undecided, waiting } from "./practice.ts";
+-import { autoParts, balance, bond, danceScore, dress, songScore, styleScore, write } from "./score.ts";
++import { balance, bond, danceScore, dress, songScore, styleScore, write } from "./score.ts";
+ 
+@@ -16,3 +17,3 @@ export function newEra(s: State, m: Idol[], concept: number): Era {
+   for (const i of m) fits[i.id] = dress(s, i, rnd(s) < 0.35 ? concept : int(s, 0, CONCEPTS.length - 1), rnd(s) < 0.5 ? cols : undefined, false);
+-  return { concept, song, moves: [0, 0, 0, 0].map(() => int(s, 0, MOVES.length - 1)), form: int(s, 0, 5), fits, cover: { bg: int(s, 0, 5), art: 0, c1: cols[0], c2: cols[1] }, done: [false, false, false, false], heat: 0 };
++  return { concept, song, moves: [0, 0, 0, 0].map(() => int(s, 0, MOVES.length - 1)), form: int(s, 0, 5), fits, cover: { bg: int(s, 0, 5), art: 0, c1: cols[0], c2: cols[1] }, done: [false, false, false, false], heat: 0, ask: true };
+ }
+@@ -53,3 +54,3 @@ export const invest = (s: State, g: Group, n: number) => {
+ };
+-export const releaseCost = (g: Group) => 11 + g.members.length * 1.2;
++export const releaseCost = (g: Group) => 11 + g.members.length * 1.2 + (g.era.more?.length ?? 0) * 3;
+ export const upkeep = (g: Group) => 1 + g.members.length * 0.45;
+@@ -102,4 +103,4 @@ export function judge(s: State, g: Group, era = g.era): { total: number; parts:
+ }
+-/** Weeks before the group can release: one to rehearse a debut, three between eras. */
+-export const wait = (s: State, g: Group) => Math.max(0, (g.past.at(-1)?.result?.week ?? g.born - 2) + 3 - s.week);
++/** Weeks before the group can release: one to rehearse. After that it is up to you, though people like a little break between songs. */
++export const wait = (s: State, g: Group) => Math.max(0, (g.past.at(-1)?.result?.week ?? g.born) + 1 - s.week);
+ /** Put the album out. The public decides on the spot. */
+@@ -114,3 +115,6 @@ export function drop(s: State, g: Group): Result | undefined {
+   const verdict: Result["verdict"] = total >= 75 ? "loved" : total >= 55 ? "liked" : total >= FLOP ? "shaky" : "flop";
+-  const money = verdict === "flop" ? 2 : Math.round((total / 50) ** 2.4 * 12 + Math.sqrt(g.fans / 1000) * 2.4 * (total / 70));
++  const cast = present(s, g);
++  air(s, g, total, (x) => songScore(x, era.concept, cast, s.trend).v);
++  const hits = eraSongs(era).filter((x) => x.hit);
++  const money = verdict === "flop" ? 2 : hits.reduce((a, x) => a + x.hit! * 5, 0) + (era.more?.length ?? 0) * 4 + Math.round((total / 50) ** 2.4 * 12 + Math.sqrt(g.fans / 1000) * 2.4 * (total / 70));
+   const gain = total < FLOP ? -g.fans * 0.5 : (total - 38) ** 1.7 * 7 * (1 + Math.sqrt(g.fans) / 150);
+@@ -119,3 +123,3 @@ export function drop(s: State, g: Group): Result | undefined {
+   g.love = clamp(g.love + (total - 55) / 3);
+-  era.heat = total + Math.min(25, g.fans / 8000) + (era.buzz ?? 0);
++  era.heat = Math.min(130, total + Math.min(25, g.fans / 8000) + (era.buzz ?? 0) + (era.song.hit ?? 0) * 14);
+   for (const i of present(s, g)) i.en = clamp(i.en - 22);
+@@ -131,2 +135,3 @@ export function drop(s: State, g: Group): Result | undefined {
+   say(s, `${g.name} released ${era.song.title}: ${total} out of 100.`);
++  for (const x of hits) say(s, `${x.title} by ${g.name} is a ${x.hit === 2 ? "big hit" : "hit"}!`);
+   g.log = [`Week ${s.week}: ${era.song.title} scored ${total}.`, ...g.log].slice(0, 8);
+@@ -142,3 +147,3 @@ export function nextEra(s: State, g: Group, concept: number) {
+ export function rank(s: State): Row[] {
+-  const mine = s.groups.flatMap((g) => [g.era, ...g.past.slice(-1)].filter((e) => e.result && e.heat > 8).map((e) => ({ t: e.song.title, by: g.name, heat: e.heat, mine: g.id })));
++  const mine = s.groups.flatMap((g) => [g.era, ...g.past.slice(-3)].filter((e) => e.result).flatMap((e) => eraSongs(e).map((x) => ({ t: x.title, by: g.name, heat: x === e.song ? e.heat : (x.heat ?? 0), mine: g.id, hit: x.hit }))).filter((r) => r.heat > 8));
+   return [...s.chart.filter((r) => !r.mine), ...mine].sort((a, b) => b.heat - a.heat).slice(0, 12);
+@@ -195,13 +200,2 @@ export const letterText = (g: Group, m: Idol[], k: number, weeks: number) =>
+ /** Let the house team tidy a song, a dance or the outfits. Solid work, but not as good as yours can be. */
+-export function helpSong(s: State, g: Group) {
+-  const m = crew(s, g.members);
+-  const keep = g.era.song;
+-  let best = keep;
+-  for (let i = 0; i < 6; i++) {
+-    const t = write(s, pick(s, CONCEPTS[g.era.concept]!.genres), [], keep.title);
+-    t.parts = autoParts(m);
+-    if (songScore(t, g.era.concept, m, s.trend).v > songScore(best, g.era.concept, m, s.trend).v || best === keep) best = t;
+-  }
+-  g.era.song = best;
+-}
+ export function helpDance(s: State, g: Group) {
+--- a/src/game/people.ts
++++ b/src/game/people.ts
+@@ -179,4 +179,6 @@ export function callBack(s: State) {
+ }
+-/** How many people this audition can still take: everyone, as long as there is money for them. */
+-export const places = (s: State) => Math.max(0, Math.min(MAX_TRAINEES - s.trainees.length, Math.max(4, Math.floor(s.cash / SIGN))));
++/** How many people this audition can still take: everyone. Money never limits the number. */
++export const places = (s: State) => Math.max(0, MAX_TRAINEES - s.trainees.length);
++/** Taking a crowd costs no more than a small part of what you have. */
++export const crowdFee = (s: State, n: number) => Math.max(0, Math.min(n * SIGN, Math.floor(s.cash / 4)));
+ /** Sign the chosen ones and send the others home. */
+@@ -187,3 +189,5 @@ export function finish(s: State, ids: number[]) {
+   const cash = s.cash;
++  const fee = crowdFee(s, ids.length);
+   for (const id of ids) sign(s, id);
++  s.cash = cash - fee;
+   if (before) before.paid = cash - s.cash;
+--- a/src/game/score.ts
++++ b/src/game/score.ts
+@@ -102,5 +102,7 @@ export function autoParts(m: Idol[]): Song["parts"] {
+ export function songScore(song: Song, concept: number, m: Idol[], trend: number): { v: number; why: string; tips: string[] } {
+-  const notes = song.chorus.filter((n) => n >= 0);
+   const tips: string[] = [];
+   let v = 8;
++  if (song.track !== undefined) v += (song.v ?? 60) * 0.62;
++  else {
++    const notes = song.chorus.filter((n) => n >= 0);
+   const repeat = song.chorus.slice(0, 8).filter((n, i) => n >= 0 && n === song.chorus[i + 8]).length;
+@@ -124,2 +126,3 @@ export function songScore(song: Song, concept: number, m: Idol[], trend: number)
+   else tips.push("The beat needs a kick, a snare and hats.");
++  }
+   if (CONCEPTS[concept]!.genres.includes(song.genre)) v += 12;
+--- a/src/game/week.ts
++++ b/src/game/week.ts
+@@ -2,2 +2,3 @@ import { ACCS, BOTTOMS, COATS, PATS, SHOES, TOPS } from "../art/look.ts";
+ import { cheers, spend } from "./time.ts";
++import { spin } from "./desk.ts";
+ import { clamp, int, type Past, pick, rnd, songName, type State, won } from "./core.ts";
+@@ -36,3 +37,7 @@ export function week(s: State): Digest {
+       g.purse += (e.heat / 100) * (2 + Math.sqrt(g.fans / 1000) * 0.6);
+-      e.heat *= 0.8;
++    }
++    for (const x of [g.era, ...g.past]) {
++      if (!x.result) continue;
++      spin(x, g.fans);
++      x.heat *= x.song.hit ? 0.88 : 0.8;
+     }
+--- a/src/ui/pages.tsx
++++ b/src/ui/pages.tsx
+@@ -5,3 +5,4 @@ import { Album, Fans, GoodsRoom, Hub, Members, Money, Release } from "./Group.ts
+ import { ConceptRoom, Stylist } from "./Concept.tsx";
+-import { DanceRoom, SongRoom, StyleRoom } from "./Make.tsx";
++import { DanceRoom, StyleRoom } from "./Make.tsx";
++import { SongRoom } from "./Producers.tsx";
+ import { Goals, Person, Rooms, Wall } from "./Studio.tsx";
