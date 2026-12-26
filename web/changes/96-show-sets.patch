@@ -1,0 +1,72 @@
+--- a/src/art/gl.ts
++++ b/src/art/gl.ts
+@@ -40,3 +40,5 @@ void main(){
+  vec2 s=vec2(W.x*k,(W.y-V.z)*k+V.z)*V.xy;
+- gl_Position=vec4(D.xy+s,D.z-W.z*D.w,1.);
++ // Knees stay behind the skirt over them
++ float hid=swing.z<0.&&abs(R.x)<.2&&R.y<.3-swing.z?.09*smoothstep(-.05-swing.z,.01-swing.z,R.y):0.;
++ gl_Position=vec4(D.xy+s,D.z-(W.z-hid)*D.w,1.);
+ }`;
+--- a/src/art/people.ts
++++ b/src/art/people.ts
+@@ -432,4 +432,4 @@ function one(s: Stage3, w: number, h: number, f: Figure, t: number, z: number, r
+   if (skirt) {
+-    const band = tucked ? waist + 0.02 : waist - 0.012;
+-    const print = fit.bottom === 9 ? 3 : fit.pat === 2 ? 1 : fit.pat === 1 ? 2 : 0;
++    const band = tucked ? waist + 0.02 : !stage && !comfy ? waist - 0.021 : waist - 0.012;
++    const print = fit.bottom === 9 ? 3 : fit.pat === 2 ? 1 : fit.pat === 1 ? 2 : stage ? 0 : [1, 2, 0][id % 3]!;
+     wear.push({ m: "skirt", tex: "plain", c: low, c2: low === c1 ? c3 : c1, c3: low === c2 ? c3 : c2, topY: band, len: fit.bottom === 3 ? [waist + 0.02, 2.18] : [waist + 0.02, 1.72], fat: 0.004, cut: 13, more: print, cloth: fit.bottom === 3 ? 3 : 0, swing: true });
+@@ -479,2 +479,3 @@ function one(s: Stage3, w: number, h: number, f: Figure, t: number, z: number, r
+     s.set("ink", line);
++    s.set("swing", 0, 0, skirt ? -kneeY : 0);
+     s.draw(b, "skin", null, "skin");
+--- a/src/art/soft.ts
++++ b/src/art/soft.ts
+@@ -183,3 +183,5 @@ export class Soft {
+       out[o + 1] = (0.5 - (D[1]! + ((Wy - V[2]!) * k + V[2]!) * V[1]!) * 0.5) * h;
+-      out[o + 2] = D[2]! - Wz * D[3]!;
++      // Knees stay behind the skirt over them
++      const hid = skin && swing[2]! < 0 && Math.abs(out[o + 3]!) < 0.2 && out[o + 4]! < 0.3 - swing[2]! ? 0.09 * smooth(-0.05 - swing[2]!, 0.01 - swing[2]!, out[o + 4]!) : 0;
++      out[o + 2] = D[2]! - (Wz - hid) * D[3]!;
+       out[o + 6] = Nx; out[o + 7] = Ny; out[o + 8] = Nz;
+--- a/src/game/score.ts
++++ b/src/game/score.ts
+@@ -227 +227,10 @@ export function styleScore(g: Pick<Group, "past">, era: Pick<Era, "concept" | "f
+ }
++
++/** Every team in the survival show gets a stage set of its own, in the mood of its song. Hair and makeup stay as they are. */
++export function teamSet(song: number, round: number, turn: number, m: Idol[]): Record<number, Fit> {
++  const fit = CONCEPTS.flatMap((c, i) => (c.genres.includes(cover(song).genre) ? [i] : []));
++  const w = { concept: fit[(round + turn) % fit.length]!, taste: (round + turn) % 3 ? 0 : 1, cols: turn % 2, dye: false };
++  const set = styled(4099 * round + 977 * turn + song + 1, m, {}, w);
++  for (const i of m) { const { lip, shadow, gem, tipC } = i.fit; Object.assign(set[i.id]!, { lip, shadow, gem, tipC }); }
++  return set;
++}
+--- a/src/ui/Cast.tsx
++++ b/src/ui/Cast.tsx
+@@ -9,2 +9,3 @@ import { shares, sing, spot, stageLines, tune, words as sungWords } from "../aud
+ import { COACHES, CONCEPTS, COVER_SONGS, FANDOMS, GENRES, GROUP_NAMES, STATS } from "../game/data.ts";
++import { teamSet } from "../game/score.ts";
+ import { autoCoach, autoHeart, balance, bestCoach, canReopen, coachDay, cover, crew, type Draft, draft, type Idol, endRound, form, front, isFresh, launchCost, line, lookOf, mixTeams, mostly, openShow, pick, reopen, rnd, shift, side, SIZE, skipShow, startPractice, suggest, swapKind, type Song, type Team, TEAM_MAX, teamRange, who, won } from "../game/engine.ts";
+@@ -241,3 +242,3 @@ export function ShowFlow() {
+       const moves = MOVES.flatMap((v, i) => (v.feel === feel ? [i] : []));
+-      return <Performance key={`${show.round}-${turn}`} title={`Team ${letter(turn)}`} song={song} long={false} sung={{ song: t.song, who: shares(m), m }} onAll={all} names={(id) => who(s, id)?.n ?? ""} onEnd={() => setStage("marks")} show={{ cast: cast(m), moves, form: m.length < 4 ? 1 : 0, c1: tint(turn)[0], c2: tint(turn)[1], fans: 0, skill: m.map((i) => i.s[1] / 100), take: show.round }} />;
++      return <Performance key={`${show.round}-${turn}`} title={`Team ${letter(turn)}`} song={song} long={false} sung={{ song: t.song, who: shares(m), m }} onAll={all} names={(id) => who(s, id)?.n ?? ""} onEnd={() => setStage("marks")} show={{ cast: cast(m, teamSet(t.song, show.round, turn, m)), moves, form: m.length < 4 ? 1 : 0, c1: tint(turn)[0], c2: tint(turn)[1], fans: 0, skill: m.map((i) => i.s[1] / 100), take: show.round }} />;
+     }
+@@ -272,2 +273,4 @@ export function ShowFlow() {
+     const best = [...teams].sort((a, b) => b.score! - a.score!);
++    const won = crew(s, best[0]!.ids);
++    const champs = cast(front(won), teamSet(best[0]!.song, show.round, teams.indexOf(best[0]!), won));
+     return (
+@@ -275,3 +278,3 @@ export function ShowFlow() {
+         title={`Team ${letter(teams.indexOf(best[0]!))} wins round ${show.round}`}
+-        art={<Art live label="The winning team" draw={(x, w, h, dpr, time) => { room(x, w, h, tint(teams.indexOf(best[0]!))[0], tint(teams.indexOf(best[0]!))[1]); lineup(x, cast(front(crew(s, best[0]!.ids))), w, h, dpr, time, 0, "smile"); }} />}
++        art={<Art live label="The winning team" draw={(x, w, h, dpr, time) => { room(x, w, h, tint(teams.indexOf(best[0]!))[0], tint(teams.indexOf(best[0]!))[1]); lineup(x, champs, w, h, dpr, time, 0, "smile"); }} />}
+       >
+--- a/src/ui/kit.tsx
++++ b/src/ui/kit.tsx
+@@ -164,3 +164,3 @@ export function Screen({ over, title, sub, onBack, art, children, right }: { /**
+     <div className={`absolute inset-0 grid grid-cols-1 bg-paper ${art ? "grid-rows-[auto_minmax(0,1fr)_auto] side:grid-cols-2 side:grid-rows-[auto_minmax(0,1fr)]" : "grid-rows-[auto_minmax(0,1fr)]"}`}>
+-      <div className={`flex items-center gap-2 px-2 ${over ? "py-1" : "h-12 side:h-11"} ${art ? "side:col-start-2" : ""}`}>
++      <div className={`flex items-center gap-2 px-2 ${over ? "py-1" : "min-h-12 side:min-h-11"} ${art ? "side:col-start-2" : ""}`}>
+         {onBack ? <Btn kind="line" onClick={onBack} label="Back" className="text-lg">‹</Btn> : null}
