@@ -1,0 +1,97 @@
+--- a/src/ui/Producers.tsx
++++ b/src/ui/Producers.tsx
+@@ -2,3 +2,3 @@ import { useEffect, useRef, useState } from "react";
+ import { type C2, dark, light } from "../art/kit.ts";
+-import type { Fit, Look } from "../art/look.ts";
++import { cosy, type Fit, type Look } from "../art/look.ts";
+ import { lineup } from "../art/stage.ts";
+@@ -9,3 +9,3 @@ import { TRACKS } from "../game/tracks.ts";
+ import { useQuiet } from "./Cast.tsx";
+-import { Art, Btn, room, Screen, Tabs, useGame } from "./kit.tsx";
++import { Art, Btn, room, Screen, Tabs, useGame, useKeep } from "./kit.tsx";
+ import { useEra } from "./Make.tsx";
+@@ -80,5 +80,5 @@ export function Producers({ g, m, back }: { g: Group; m: Idol[]; back: () => voi
+   const mine = (x: typeof s) => x.groups.find((q) => q.id === g.id)!;
+-  const [at, setAt] = useState(0);
++  const [at, setAt] = useKeep("at", 0);
+   const [on, setOn] = useState(false);
+-  const [heard, setHeard] = useState<number[]>([]);
++  const [heard, setHeard] = useKeep<number[]>("heard", []);
+   const [words, setWords] = useState("");
+@@ -103,3 +103,3 @@ export function Producers({ g, m, back }: { g: Group; m: Idol[]; back: () => voi
+     player.current = play(song, { muted, what: "demo" });
+-    setHeard((h) => [...h, k]);
++    setHeard([...heard, k]);
+   };
+@@ -176,3 +176,3 @@ export function Producers({ g, m, back }: { g: Group; m: Idol[]; back: () => voi
+             return t === undefined ? <span key={i} className="grid min-h-11 place-items-center rounded-2xl border-2 border-dashed border-line text-xs text-muted">Song {i + 1}</span> : (
+-              <Btn key={i} label={`${TRACKS[t]!.t}${i ? ". Make it the lead song" : ", the lead song"}`} on={!i} className="flex-col gap-0! px-1! text-[11px]!" onClick={() => act((x) => { const q = mine(x).desk!; q.took = [t, ...q.took.filter((v) => v !== t)]; })}>
++              <Btn key={i} label={`${TRACKS[t]!.t}${i ? ". Make it the lead song" : ", the lead song"}`} on={!i} className="flex-col gap-0! px-1! text-[0.6875rem]!" onClick={() => act((x) => { const q = mine(x).desk!; q.took = [t, ...q.took.filter((v) => v !== t)]; })}>
+                 {i ? null : <span className="font-normal">Lead song</span>}<span className="line-clamp-2">{TRACKS[t]!.t}</span>
+@@ -197,4 +197,4 @@ export function SongRoom({ id }: { id: number }) {
+   const { g, set, m, back, muted, act } = useEra(id);
+-  const [tab, setTab] = useState(0);
+-  const [which, setWhich] = useState(0);
++  const [tab, setTab] = useKeep("tab", 0);
++  const [which, setWhich] = useKeep("which", 0);
+   const [on, setOn] = useState(false);
+@@ -221,5 +221,5 @@ export function SongRoom({ id }: { id: number }) {
+       right={<Btn kind="main" onClick={() => { if (on) return halt(); wake(); player.current = play(song, { muted, what: track ? "full" : true, low: m.filter((i) => i.man).length * 2 > m.length }); setOn(true); }}>{on ? "Stop" : "Play"}</Btn>}
+-      art={<Art live label={`${g.name} recording`} draw={(x, w, h, dpr, t) => { room(x, w, h, dark(g.c1, 0.35), light(g.c2, 0.4)); lineup(x, m.map((i) => ({ id: i.id, look: i.look, fit: i.fit })), w, h, dpr, t, 0, on && line >= 0 && ((player.current?.beat() ?? 0) % 1) < 0.6 ? "sing" : "smile", 0.96); }} />}
++      art={<Art live label={`${g.name} recording`} draw={(x, w, h, dpr, t) => { room(x, w, h, dark(g.c1, 0.35), light(g.c2, 0.4)); lineup(x, m.map((i) => ({ id: i.id, look: i.look, fit: cosy(i.id, i.fit) })), w, h, dpr, t, 0, on && line >= 0 && ((player.current?.beat() ?? 0) % 1) < 0.6 ? "sing" : "smile", 0.96); }} />}
+     >
+-      {all.length > 1 ? <div className="grid grid-cols-4 gap-1">{all.map((x, i) => <Btn key={x.title} on={i === which} className="px-1! text-[11px]!" onClick={() => { halt(); setWhich(i); }}><span className="line-clamp-2">{x.title}</span></Btn>)}</div> : null}
++      {all.length > 1 ? <div className="grid grid-cols-4 gap-1">{all.map((x, i) => <Btn key={x.title} on={i === which} className="px-1! text-[0.6875rem]!" onClick={() => { halt(); setWhich(i); }}><span className="line-clamp-2">{x.title}</span></Btn>)}</div> : null}
+       <Tabs list={["Words", "Who sings what"]} value={tab} onPick={setTab} />
+@@ -232,3 +232,3 @@ export function SongRoom({ id }: { id: number }) {
+               return (
+-                <Btn key={i.id} on={has} className="px-0.5! text-[11px]! leading-none" onClick={() => set((e) => { const p = eraSongs(e)[which % all.length]!.parts; p[k as 0] = has ? p[k as 0].filter((x) => x !== i.id) : [...p[k as 0], i.id]; })}>
++                <Btn key={i.id} on={has} className="px-0.5! text-[0.6875rem]! leading-none" onClick={() => set((e) => { const p = eraSongs(e)[which % all.length]!.parts; p[k as 0] = has ? p[k as 0].filter((x) => x !== i.id) : [...p[k as 0], i.id]; })}>
+                   <span className="w-full truncate">{i.n}<br />{Math.round(i.s[k as 0])}</span>
+@@ -240,3 +240,3 @@ export function SongRoom({ id }: { id: number }) {
+       )) : (
+-        <ol className="rounded-2xl bg-panel px-3 py-2 text-[13px] leading-[1.35]">
++        <ol className="rounded-2xl bg-panel px-3 py-2 text-[0.8125rem] leading-[1.35]">
+           {(track ? track.l.map((l) => l[0]) : song.words).map((l, i) => <li key={i} className={`${track && (i === 6 || i === 10) ? "mt-1.5" : ""} ${i === line ? "font-bold" : on && track ? "text-muted" : ""}`}>{l}</li>)}
+--- a/src/ui/Release.tsx
++++ b/src/ui/Release.tsx
+@@ -13,2 +13,4 @@ export const stageOf = (g: Group, m: Parameters<typeof cast>[0]): Stage => ({ ca
+ const WORDS = { loved: "The public loves it", liked: "The public likes it", shaky: "The public is not sure", flop: "The public did not like it" };
++/** Where each worry of the team can be put right. */
++const FIX: Record<string, "members" | "practice" | "song" | "style" | "dance"> = { "Balance and teamwork": "members", Performance: "practice", Practice: "practice", Song: "song", Styling: "style", Choreography: "dance" };
+ export function Release({ id }: { id: number }) {
+@@ -25,9 +27,15 @@ export function Release({ id }: { id: number }) {
+     return (
+-      <Screen title={`Release ${albumName(g.era)}?`} sub={`${g.era.more ? `An album with ${g.era.more.length + 1} songs. ` : ""}Costs ${won(cost)}. ${g.name} has ${won(g.purse)}.`} onBack={back}>
+-        <p className="text-sm">What your team thinks before the big day:</p>
+-        <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
++      <Screen title={`Release ${albumName(g.era)}?`} sub={`${g.era.more ? `An album with ${g.era.more.length + 1} songs. ` : ""}Costs ${won(cost)}. ${g.name} has ${won(g.purse)}.`} onBack={back} art={<Art live label={`${g.name}, dressed for the stage`} draw={(x, w, h, dpr, t) => { room(x, w, h, g.c1, light(g.c2, 0.4)); lineup(x, cast(front(m, g.leader), g.era.fits), w, h, dpr, t, 0, "smile", 0.96); }} />}>
++        <p className="text-sm">What your team thinks. Tap one to work on it.</p>
++        <ul className="min-h-0 space-y-1 overflow-y-auto">
+           {j.parts.map((p) => (
+-            <li key={p.n} className="rounded-2xl bg-panel px-3 py-1.5">
+-              <div className="flex justify-between text-sm font-bold"><span>{p.n}</span><span className={p.max && p.got / p.max < 0.45 ? "text-danger" : ""}>{p.max ? mark3((p.got / p.max) * 115) : p.got > 0 ? "Helps" : "Hurts"}</span></div>
+-              <div className="text-xs leading-tight text-muted">{p.why}</div>
++            <li key={p.n}>
++              <button type="button" disabled={!FIX[p.n]} onClick={() => go({ k: FIX[p.n]!, id })} className="flex min-h-11 w-full items-center gap-2 rounded-2xl bg-panel px-3 py-1 text-left">
++                <span className="min-w-0 flex-1">
++                  <span className="block text-sm leading-tight font-bold">{p.n}</span>
++                  <span className="block text-xs leading-tight text-muted">{p.why}</span>
++                </span>
++                <span className={`text-sm font-bold ${p.max && p.got / p.max < 0.45 ? "text-danger" : ""}`}>{p.max ? mark3((p.got / p.max) * 115) : p.got > 0 ? "Helps" : "Hurts"}</span>
++                <span aria-hidden="true" className="w-3 text-lg">{FIX[p.n] ? "›" : ""}</span>
++              </button>
+             </li>
+@@ -51,3 +59,3 @@ export function Release({ id }: { id: number }) {
+         <>
+-        {best && !flop ? <p className="pointer-events-none absolute inset-x-0 top-6 z-10 text-center"><span className="inline-block -rotate-6 rounded-2xl border-4 border-white bg-accent px-5 py-1 font-display text-3xl font-bold text-paper">{best === 2 ? "Big hit!" : "It's a hit!"}</span></p> : null}
++        {best && !flop ? <p className="pointer-events-none absolute inset-x-0 bottom-4 z-10 text-center"><span className="inline-block -rotate-6 rounded-2xl border-4 border-white bg-accent px-5 py-1 font-display text-3xl font-bold text-paper">{best === 2 ? "Big hit!" : "It's a hit!"}</span></p> : null}
+         <Art
+@@ -83,5 +91,6 @@ export function Release({ id }: { id: number }) {
+           <span><b className="block text-base text-ink">+{big(res.fans)}</b>new fans</span>
+-          <span><b className="block text-base text-ink">{res.rank ? `No. ${res.rank}` : "None"}</b>on the chart</span>
++          <span><b className="block text-base text-ink">{res.rank ? `No. ${res.rank}` : "Outside"}</b>{res.rank ? "on the chart" : "the top 10"}</span>
+         </div>
+       )}
++      {flop ? null : <Btn onClick={() => { home(0); go({ k: "group", id }); go({ k: "clips", id, who: 6 }); }}>Meet the press</Btn>}
+       <Btn kind="main" onClick={() => { home(flop ? 1 : 0); if (!flop) go({ k: "group", id }); }}>{flop ? "Back to the trainees" : "Continue"}</Btn>

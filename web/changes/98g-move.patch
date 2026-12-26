@@ -1,0 +1,142 @@
+--- a/src/ui/Studio.tsx
++++ b/src/ui/Studio.tsx
+@@ -6,3 +6,3 @@ import { GENRES, PLANS, ROOMS, STATS, TRAITS } from "../game/data.ts";
+ import { big, BRANDS, build, calls, canForm, catalogue, HIT, hitName, SMASH, type Song, line, type Digest, FLOP, front, GOALS, type Group, LINE, MAX_GROUPS, release, roomCost, side, type State, trending, TV, undecided, upkeep, wait, waiting, week, who, won, crew, lookOf } from "../game/engine.ts";
+-import { Age, Art, Bar, Btn, cast, Face, room, Pages, Screen, StageName, Tabs, useGame, type View } from "./kit.tsx";
++import { Age, Art, Bar, Btn, cast, Face, Pages, room, Screen, StageName, Tabs, useGame, useKeep, type View } from "./kit.tsx";
+ import { birthday } from "../game/time.ts";
+@@ -37,2 +37,6 @@ function advice(s: State): Tip {
+   }
++  if (s.cash < 0) {
++    const rich = [...s.groups].sort((a, b) => b.purse - a.purse)[0]!;
++    return { t: `The company owes ${won(-s.cash)}`, d: rich.purse >= 10 ? `Take money from ${rich.name}. At ${won(-20)} it closes.` : `Earn with your groups. At ${won(-20)} it closes.`, v: { k: rich.purse >= 10 ? "money" : "group", id: rich.id } };
++  }
+   const ill = s.groups.find((x) => undecided(x));
+@@ -62,4 +66,4 @@ export function Home() {
+   const { s, act, go } = useGame();
+-  const [digest, setDigest] = useState<Digest>();
+-  const [at, setAt] = useState(0);
++  const [digest, setDigest] = useKeep<Digest | undefined>("news", undefined);
++  const [at, setAt] = useKeep("at", 0);
+   const g = s.groups[at % Math.max(1, s.groups.length)];
+@@ -69,7 +73,10 @@ export function Home() {
+   if (digest) return (
+-    <Screen title={`Week ${s.week}`} sub={`Company money ${won(s.cash)}`}>
+-      <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto">
++    <Screen
++      title={`Week ${s.week}`}
++      sub={`Company money ${won(s.cash)}, ${digest.money >= 0 ? "up" : "down"} ${won(Math.abs(digest.money))} this week`}
++      art={people.length ? <Art live label="Your people this week" draw={(x, w, h, dpr, t) => { room(x, w, h, g ? g.c1 : "#ffb9d8", "#e3d8ff"); lineup(x, cast(g ? front(people, g.leader) : people, g?.era.fits), w, h, dpr, t, 0, "smile", 0.94); }} /> : undefined}
++    >
++      <ul className="max-h-[45dvh] min-h-0 space-y-1.5 overflow-y-auto">
+         {digest.folded.map((p) => <li key={p.name} className="rounded-2xl border-2 border-danger p-3 text-sm font-bold">{p.name} went bankrupt. {p.why} The members are trainees again.</li>)}
+         {digest.lines.length ? digest.lines.map((l) => <li key={l} className="rounded-2xl bg-panel p-2.5 text-sm">{l}</li>) : <li className="rounded-2xl bg-panel p-3 text-sm">A quiet week. The trainees practised.</li>}
+-        <li className="px-1 text-sm text-muted">Company: {digest.money >= 0 ? "up" : "down"} {won(Math.abs(digest.money))}</li>
+       </ul>
+@@ -109,5 +116,5 @@ export function Home() {
+       <div className="grid grid-cols-3 gap-1.5">
+-        <Btn onClick={() => go({ k: "rooms" })}>Upgrades</Btn>
+-        <Btn onClick={() => go({ k: "past" })}>Past groups</Btn>
+-        <Btn kind="line" onClick={() => setDigest(act(week))}>Next week</Btn>
++        <Btn kind="line" onClick={() => go({ k: "rooms" })}>Upgrades</Btn>
++        <Btn kind="line" onClick={() => go({ k: "past" })}>Past groups</Btn>
++        <Btn onClick={() => setDigest(act(week))}>Next week ›</Btn>
+       </div>
+@@ -121,4 +128,6 @@ export function Trainees() {
+   const show = s.show;
+-  const [sheet, setSheet] = useState(0);
++  const [sheet, setSheet] = useKeep("sheet", 0);
+   const label = !show ? "Survival show" : show.phase === "wait" ? "Show: next week" : show.phase === "done" ? "Show is over" : "Continue show";
++  // One button stands out: the step that comes next
++  const first = s.hall ? 0 : show ? (show.phase === "done" ? 2 : show.phase === "wait" ? 0 : 1) : canForm(s) && ready(s) >= 5 ? 1 : 0;
+   return (
+@@ -126,6 +135,7 @@ export function Trainees() {
+       <div className="grid grid-cols-3 gap-1.5">
+-        <Btn kind="main" onClick={() => go({ k: "audition" })}>Auditions</Btn>
+-        <Btn kind="main" off={!!show && (show.phase === "wait" || show.phase === "done") ? true : !show && !canForm(s)} onClick={() => go({ k: "show" })}>{label}</Btn>
+-        <Btn kind="main" off={s.groups.length >= MAX_GROUPS} onClick={() => go(newGroup(s))}>New group</Btn>
++        <Btn kind={first === 0 ? "main" : "soft"} onClick={() => go({ k: "audition" })}>{s.hall ? "Continue audition" : "Auditions"}</Btn>
++        <Btn kind={first === 1 ? "main" : "soft"} off={!!show && (show.phase === "wait" || show.phase === "done") ? true : !show && !canForm(s)} onClick={() => go({ k: "show" })}>{label}</Btn>
++        <Btn kind={first === 2 ? "main" : "soft"} off={s.groups.length >= MAX_GROUPS} onClick={() => go(newGroup(s))}>New group</Btn>
+       </div>
++      {!show && s.trainees.length && !canForm(s) ? <p className="px-1 text-xs text-muted">The survival show needs new trainees. Hold an audition first.</p> : null}
+       {s.trainees.length ? (
+@@ -175,3 +185,3 @@ export function Groups() {
+       {s.groups.length ? (
+-        <div className="grid min-h-0 flex-1 auto-rows-[minmax(0,7.5rem)] gap-1.5 side:grid-cols-2">
++        <div className="grid min-h-0 flex-1 auto-rows-[minmax(0,12rem)] gap-1.5 side:grid-cols-2">
+           {s.groups.map((g) => (
+@@ -200,4 +210,4 @@ export function Charts() {
+   const { s, muted } = useGame();
+-  const [tab, setTab] = useState(0);
+-  const [page, setPage] = useState(0);
++  const [tab, setTab] = useKeep("tab", 0);
++  const [page, setPage] = useKeep("page", 0);
+   const [on, setOn] = useState("");
+@@ -221,3 +231,3 @@ export function Charts() {
+         <>
+-          <ol className="grid min-h-0 flex-1 auto-rows-fr gap-1">
++          <ol className="grid min-h-0 flex-1 auto-rows-[minmax(0,6rem)] gap-1">
+             {all.slice(from, from + 5).map(({ g, x }, i) => {
+@@ -226,3 +236,3 @@ export function Charts() {
+               return (
+-                <li key={key} className="flex max-h-24 min-h-0 items-center gap-2 rounded-2xl bg-panel px-2">
++                <li key={key} className="flex min-h-0 items-center gap-2 rounded-2xl bg-panel px-2">
+                   <Place n={from + i + 1} />
+@@ -231,3 +241,3 @@ export function Charts() {
+                     <span className="block truncate text-xs text-muted">{g.name}{x.plays ? `, ${big(x.plays)} plays` : ""}</span>
+-                    {x.pop === undefined ? null : <span className="flex items-center gap-2 text-xs font-bold"><progress value={v} max={100} aria-label="Popularity" className="h-2 min-w-0 flex-1 accent-(--accent)" />{v}</span>}
++                    {x.pop === undefined ? null : <span className="flex items-center gap-2 text-xs font-bold"><progress value={v} max={100} aria-label="Popularity" className="bar min-w-0 flex-1" />{v}</span>}
+                   </span>
+--- a/src/ui/Work.tsx
++++ b/src/ui/Work.tsx
+@@ -4,3 +4,3 @@ import { STATS } from "../game/data.ts";
+ import { type Ad, attemptTv, big, BRANDS, film, front, goOn, type Group, PATIENCE, PLACES_AD, present, refuse, rival, signDeal, type State, toneOf, TV, won, work } from "../game/engine.ts";
+-import { Art, Btn, cast, Pick, Screen, step, Tabs, useGame, useGroup } from "./kit.tsx";
++import { Art, Btn, cast, Pick, Screen, step, Tabs, useGame, useGroup, useKeep } from "./kit.tsx";
+ import { Row } from "./Make.tsx";
+@@ -18,3 +18,3 @@ export function Work({ id }: { id: number }) {
+   const g = useGroup(id);
+-  const [tab, setTab] = useState(0);
++  const [tab, setTab] = useKeep("tab", 0);
+   const [at, setAt] = useState(0);
+--- a/src/ui/kit.tsx
++++ b/src/ui/kit.tsx
+@@ -12,5 +12,18 @@ import { goodName } from "../game/talk.ts";
+ 
+-export type Game = { s: State; act: <T>(fn: (s: State) => T) => T; go: (v: View) => void; back: () => void; home: (tab?: number) => void; muted: boolean; say: (t: string) => void };
++export type Game = { s: State; act: <T>(fn: (s: State) => T) => T; /** Opens a screen. With `swap` it takes the place of the one you are on. */ go: (v: View, swap?: boolean) => void; back: () => void; home: (tab?: number) => void; muted: boolean; say: (t: string) => void };
+ export const Ctx = createContext<Game>(null!);
+ export const useGame = () => useContext(Ctx);
++/** What was open on each screen, so you find it the same way when you come back. */
++const kept = new Map<string, unknown>();
++/** Which screen the parts below belong to. */
++export const Place = createContext("");
++export function useKeep<T>(name: string, first: T | (() => T)): [T, (v: T) => void] {
++  const key = `${useContext(Place)}/${name}`;
++  const [v, set] = useState<T>(() => (kept.has(key) ? (kept.get(key) as T) : first instanceof Function ? first() : first));
++  return [v, (n) => { kept.set(key, n); set(() => n); }];
++}
++/** Forgets every screen that is no longer open. */
++export function forget(open: (place: string) => boolean) {
++  for (const k of kept.keys()) if (!open(k.split("/")[0]!)) kept.delete(k);
++}
+ export function useGroup(id: number): Group | undefined {
+@@ -103,5 +116,5 @@ export function Pick({ label, value, onStep, note, className = "" }: { label: st
+       <div className="min-w-0 flex-1 text-center">
+-        <div className="text-[11px] leading-tight text-muted">{label}</div>
++        <div className="text-[0.6875rem] leading-tight text-muted">{label}</div>
+         <div className="truncate text-sm leading-tight font-bold">{value}</div>
+-        {note ? <div className="truncate text-[11px] leading-tight text-muted">{note}</div> : null}
++        {note ? <div className="truncate text-[0.6875rem] leading-tight text-muted">{note}</div> : null}
+       </div>
+@@ -163,3 +176,3 @@ export function Screen({ over, title, sub, onBack, art, children, right }: { /**
+   return (
+-    <div className={`absolute inset-0 grid grid-cols-1 bg-paper ${art ? "grid-rows-[auto_minmax(0,1fr)_auto] side:grid-cols-2 side:grid-rows-[auto_minmax(0,1fr)]" : "grid-rows-[auto_minmax(0,1fr)]"}`}>
++    <div className={`absolute inset-0 grid grid-cols-1 bg-paper ${art ? "grid-rows-[auto_minmax(0,1fr)_auto] side:grid-cols-2 side:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[4fr_3fr]!" : "grid-rows-[auto_minmax(0,1fr)]"}`}>
+       <div className={`flex items-center gap-2 px-2 ${over ? "py-1" : "min-h-12 side:min-h-11"} ${art ? "side:col-start-2" : ""}`}>
+@@ -197,3 +210,3 @@ export function Field({ label, value, onChange, onDice, max = 20 }: { label: str
+ /** How old someone is, in the corner of their picture. */
+-export const Age = ({ i }: { i: Idol }) => <span className="absolute top-0.5 right-0.5 z-10 rounded-full bg-white/85 px-1 text-[10px] leading-4 font-bold text-[#5d3a6e]">{i.age}</span>;
++export const Age = ({ i }: { i: Idol }) => <span className="absolute top-0.5 right-0.5 z-10 rounded-full bg-white/85 px-1 text-[0.6875rem] leading-4 font-bold text-[#5d3a6e]">{i.age}</span>;
+ /** A future idol can take a stage name. It is used everywhere from then on. */
