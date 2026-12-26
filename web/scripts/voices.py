@@ -31,13 +31,36 @@ for l in open(HOME + '/lexicon-us-en.txt', encoding='utf8'):
     lexicon.setdefault(p[0], p[1:])
 styles = np.fromfile(HOME + '/voices.bin', dtype=np.float32).reshape(-1, 510, 1, 256)
 
+def only(m, names):
+    """A copy of the model that holds just what these results need. Reading a line this way takes a twentieth of the time."""
+    def uses(n):
+        yield from n.input
+        for a in n.attribute:
+            for g in ([a.g] if a.HasField('g') else []) + list(a.graphs):
+                yield from (o.name for o in g.output)
+                for q in g.node:
+                    yield from uses(q)
+    c, need, nodes = onnx.ModelProto.FromString(m.SerializeToString()), set(names), []
+    g = c.graph
+    for n in reversed(g.node):
+        if need.intersection(n.output):
+            nodes.append(n.SerializeToString())
+            need.update(uses(n))
+    kept = [t.SerializeToString() for t in g.initializer if t.name in need]
+    ends = [o.SerializeToString() for o in g.output if o.name in names]
+    del g.node[:], g.initializer[:], g.output[:]
+    g.node.extend(onnx.NodeProto.FromString(n) for n in reversed(nodes))
+    g.initializer.extend(onnx.TensorProto.FromString(t) for t in kept)
+    g.output.extend(onnx.ValueInfoProto.FromString(o) for o in ends)
+    return c
+
 def open_up():
     """Two copies of the model: one that tells how it would read a line, one that takes its lengths, pitch and loudness from us."""
     m = onnx.load(HOME + '/model.onnx')
     names = ('/Clip_output_0', '/If_output_0', '/If_1_output_0')
     for o in names:
         m.graph.output.append(H.make_tensor_value_info(o, T.FLOAT, None))
-    onnx.save(m, HOME + '/read.onnx')
+    onnx.save(only(m, names), HOME + '/read.onnx')
     del m.graph.output[-3:]
     for old, new in zip(names, ('dur', 'f0', 'amp')):
         for n in m.graph.node:
