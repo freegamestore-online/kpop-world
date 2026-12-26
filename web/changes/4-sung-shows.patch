@@ -1,0 +1,151 @@
+--- a/src/audio/sing.ts
++++ b/src/audio/sing.ts
+@@ -1,2 +1,2 @@
+-import { bus, stop, wake } from "./synth.ts";
++import { air, bus, stop, wake } from "./synth.ts";
+ import { dice, perform, RATE, unpack, type Manner, type Sung, type Take } from "./voice.ts";
+@@ -7,5 +7,6 @@ import { dice, perform, RATE, unpack, type Manner, type Sung, type Take } from "
+  */
+-type Tune = { t: string; by: string; pace: number; chords: string; lines: { w: string[]; n: [number, number][]; from: number[] }[] };
++export type Sings = { w: string[]; n: [number, number][]; from: number[] };
++type Tune = { t: string; by: string; pace: number; chords: string; lines: Sings[] };
+ /** Words, then "note:length" for each, then which recorded syllable each one uses. */
+-const line = (w: string, n: string, from: string) => ({
++export const line = (w: string, n: string, from: string): Sings => ({
+   w: w.split(" "),
+@@ -92,3 +93,3 @@ export const damaged: string[] = [];
+ const kept = new Map<string, Promise<Take>>();
+-function load(name: string): Promise<Take> {
++export function load(name: string): Promise<Take> {
+   let p = kept.get(name);
+@@ -151,18 +152,2 @@ export function voice(song: number, o: Singer, take: Take): Float32Array<ArrayBu
+ const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+-let room: AudioBuffer | undefined;
+-/** The sound of a small room, so the voice does not seem to sit inside the phone. */
+-function air(c: AudioContext): AudioBuffer {
+-  if (room?.sampleRate === c.sampleRate) return room;
+-  room = c.createBuffer(2, Math.floor(c.sampleRate * 0.9), c.sampleRate);
+-  for (let ch = 0; ch < 2; ch++) {
+-    const d = room.getChannelData(ch);
+-    let low = 0;
+-    for (let i = 0; i < d.length; i++) {
+-      const t = i / c.sampleRate;
+-      low += (Math.random() * 2 - 1 - low) * (0.65 - t * 0.5);
+-      d[i] = t < 0.012 ? 0 : low * Math.exp(-t * 11);
+-    }
+-  }
+-  return room;
+-}
+ export type Solo = { beat: () => number; stop: () => void };
+--- a/src/audio/synth.ts
++++ b/src/audio/synth.ts
+@@ -2,2 +2,3 @@ import { GENRES } from "../game/data.ts";
+ import type { Song } from "../game/engine.ts";
++import { RATE as VOICE_RATE } from "./voice.ts";
+ 
+@@ -5,8 +6,10 @@ import type { Song } from "../game/engine.ts";
+ export type Kind = "intro" | "verse" | "chorus" | "rap" | "end";
++export type What = boolean | Kind | "team";
+ export type Section = { kind: Kind; from: number; bars: number };
+ const LONG: [Kind, number][] = [["intro", 2], ["verse", 4], ["chorus", 4], ["rap", 4], ["chorus", 4], ["end", 1]];
++const TEAM: [Kind, number][] = [["intro", 2], ["verse", 4], ["chorus", 4], ["chorus", 4], ["end", 1]];
+ const SHORT: [Kind, number][] = [["verse", 4], ["chorus", 4], ["end", 1]];
+-export function sections(full: boolean | Kind): Section[] {
++export function sections(full: What): Section[] {
+   let from = 0;
+-  const list: [Kind, number][] = typeof full === "string" ? [[full, 4]] : full ? LONG : SHORT;
++  const list: [Kind, number][] = full === "team" ? TEAM : typeof full === "string" ? [[full, 4]] : full ? LONG : SHORT;
+   return list.map(([kind, bars]) => {
+@@ -18,3 +21,5 @@ export function sections(full: boolean | Kind): Section[] {
+ export type Player = { beat: () => number; stop: () => void; length: number; at: (beat: number) => Section };
+-type Opt = { muted: boolean; what: boolean | Kind; low?: boolean; loop?: boolean };
++/** Real singing over the music: the note the key starts on, the voices as sound, and every note as [beat, length, pitch] for when they can't be loaded. */
++export type Sung = { key: number; voice?: Float32Array<ArrayBuffer>; notes: [number, number, number][] };
++type Opt = { muted: boolean; what: What; low?: boolean; loop?: boolean; sung?: Sung };
+ 
+@@ -97,2 +102,18 @@ function lead(c: AudioContext, t: number, midi: number, len: number, peak: numbe
+ 
++let room: AudioBuffer | undefined;
++/** The sound of a small room, so the voice does not seem to sit inside the phone. */
++export function air(c: AudioContext): AudioBuffer {
++  if (room?.sampleRate === c.sampleRate) return room;
++  room = c.createBuffer(2, Math.floor(c.sampleRate * 0.9), c.sampleRate);
++  for (let ch = 0; ch < 2; ch++) {
++    const d = room.getChannelData(ch);
++    let low = 0;
++    for (let i = 0; i < d.length; i++) {
++      const t = i / c.sampleRate;
++      low += (Math.random() * 2 - 1 - low) * (0.65 - t * 0.5);
++      d[i] = t < 0.012 ? 0 : low * Math.exp(-t * 11);
++    }
++  }
++  return room;
++}
+ export function stop() {
+@@ -113,3 +134,3 @@ export function play(song: Song, o: Opt): Player {
+   const p0 = performance.now() / 1000 + 0.12;
+-  const key = 57 + ([...song.title].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 6);
++  const key = o.sung?.key ?? 57 + ([...song.title].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 6);
+   const at = (b: number) => list.filter((s) => b >= s.from).at(-1) ?? list[0]!;
+@@ -151,3 +172,3 @@ export function play(song: Song, o: Opt): Player {
+     if (full && song.genre !== 5 && st % 4 === 2) osc(c2, "square", hz(fifth + 12), t, 0.09, env(c2, t, 0.022, 0.003, 0.09));
+-    if (local % 2 === 0 && (s.kind === "verse" || full)) {
++    if (local % 2 === 0 && !o.sung && (s.kind === "verse" || full)) {
+       const line = full ? song.chorus : song.verse;
+@@ -175,5 +196,21 @@ export function play(song: Song, o: Opt): Player {
+   };
++  let singer: AudioBufferSourceNode | undefined;
+   if (c) {
+     bus.gain.cancelScheduledValues(c.currentTime);
+-    bus.gain.setValueAtTime(0.55, c.currentTime);
++    bus.gain.setValueAtTime(o.sung ? 0.34 : 0.55, c.currentTime);
++    if (o.sung?.voice) {
++      const buf = c.createBuffer(1, o.sung.voice.length, VOICE_RATE);
++      buf.copyToChannel(o.sung.voice, 0);
++      singer = c.createBufferSource();
++      singer.buffer = buf;
++      const loud = c.createGain();
++      loud.gain.value = 2.4;
++      const wet = c.createGain();
++      wet.gain.value = 0.16;
++      const hall = c.createConvolver();
++      hall.buffer = air(c);
++      singer.connect(loud).connect(bus);
++      loud.connect(hall).connect(wet).connect(bus);
++      singer.start(t0);
++    } else for (const [b, len, m] of o.sung?.notes ?? []) lead(c, t0 + b * spb, m, len * spb * 0.94, 0.4);
+     ahead();
+@@ -190,2 +227,3 @@ export function play(song: Song, o: Opt): Player {
+       if (c) {
++        singer?.stop(c.currentTime + 0.2);
+         bus.gain.cancelScheduledValues(c.currentTime);
+--- a/src/audio/voice.ts
++++ b/src/audio/voice.ts
+@@ -12,3 +12,3 @@ export type Sung = { from: number; at: number; len: number; note: number };
+ export type Manner = {
+-  /** Home note of the recording and of this performance */ home: number; key: number;
++  /** Home note of the recording and of this performance */ home: number; key: number; /** Hold every word close to its note */ tight?: boolean;
+   /** Size of the person: above 1 is smaller and brighter */ size: number;
+@@ -158,5 +158,7 @@ export function perform(T: Take, song: Sung[], seconds: number, o: Manner): Floa
+       const line = T.on[q + 1] === undefined ? 0 : T.on[q + 1]! - T.end[q]!;
+-      const room = next ? next.at - next.lead - N.at : N.len - 0.1;
++      // With somebody else's line in between, this one ends in its own time
++      const apart = next && next.at - N.at > N.len + 0.5;
++      const room = next && !apart ? next.at - next.lead - N.at : N.len - 0.1;
+       // Between lines there is a rest, with the singer's own breath in it
+-      const rest = next && k === j ? (q === 4 || q === 9 || q === 21 || q === 26 ? 0.14 : -0.015) : k < j ? Math.min(line, 0.42, room * 0.45) : 0;
++      const rest = apart ? 0 : next && k === j ? (q === 4 || q === 9 || q === 21 || q === 26 ? 0.14 : -0.015) : k < j ? Math.min(line, 0.42, room * 0.45) : 0;
+       const until = N.at + room - Math.max(0, rest);
+@@ -185,3 +187,3 @@ export function perform(T: Take, song: Sung[], seconds: number, o: Manner): Floa
+     const stop = Math.min(seconds - 0.05, way.at(-1)![0]);
+-    const last = j === notes.length - 1;
++    const last = j === notes.length - 1 || notes[j + 1]!.at - notes[j]!.at > notes[j]!.len + 0.5;
+     const fade = last || (notes[j]!.from === 26 || notes[j]!.from === 4) ? 0.09 : 0.025;
+@@ -211,2 +213,7 @@ export function perform(T: Take, song: Sung[], seconds: number, o: Manner): Floa
+         if (into > 0 && !Number.isNaN(lean)) m -= lean * o.calm * ease((1.9 - Math.abs(lean)) / 0.7) * ease(into / 0.12);
++        if (o.tight) {
++          // Words out of their old order: keep the slides that belonged to the old tune out of the new one
++          const off = into > 0 ? (Number.isNaN(lean) ? T.pitch[k]! - o.home - SANG[lent]! : lean) : T.pitch[k]! - o.home - SANG[O.from]! * (1 - u) - SANG[N.from]! * u;
++          m -= Math.sign(off) * Math.max(0, Math.abs(off) - 0.35) * (into > 0 ? ease(into / 0.07) : 1);
++        }
+         m -= N.scoop * Math.exp(-Math.max(0, into + 0.02) * 8);
