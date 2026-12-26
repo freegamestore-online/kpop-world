@@ -1,0 +1,172 @@
+--- a/src/art/steps.ts
++++ b/src/art/steps.ts
+@@ -67,2 +67,9 @@ export const SOLOS: Move[] = [
+ ];
++/** What the others do towards the one in the middle, one for each mood. */
++export const TO: Record<Feel, Move> = {
++  cute: M("", "cute", "fw hrt sl n6 b4 / fw hrt sr n-6 / hrt hrt d i-4 / fwu fwu o n5 / fw fwu sl b5 / fwu fw sr b5 / hrt hrt d b8 i4 / vup vup o i-6"),
++  power: M("", "power", "fw fist fl b12 g.6 / fist fist o i6 g.7 / fist fw fr b12 g.6 / fist fist o i6 g.7 / fw fw d b14 i8 g.6 / flex flex w g.8 / fwu fwu w i-6 g.5 / x x w b8 g.7"),
++  cool: M("", "cool", "rl fw sl l-5 k6 / rl hip o n4 / fw rl sr l5 k-6 / hip rl o n-4 / fwl fwl d b12 i6 / shl shl o i-4 / fw fwu fl b8 / hip dn o n5"),
++  elegant: M("", "elegant", "rl fwu fl b8 / hrt fwu o i-4 / fwu rl fr b8 / fwu hrt o i-4 / fwl fwl d b16 i10 / fwu fwu o i-6 / out out o i-8 / hrt hrt o n5"),
++};
+ /** What someone does with their hands while they sing a song of their own: eight slow counts, a different habit for everyone. */
+--- a/src/art/troupe.ts
++++ b/src/art/troupe.ts
+@@ -3,3 +3,3 @@ import type { Fault } from "../game/core.ts";
+ import { type Count, count, idle, luck, type Slip, steps, travel, trip } from "./pose.ts";
+-import { MOVES, SOLOS } from "./steps.ts";
++import { MOVES, SOLOS, TO } from "./steps.ts";
+ import type { Pose } from "./look.ts";
+@@ -8,3 +8,3 @@ import type { Pose } from "./look.ts";
+ export type Line = { from: number; to: number; ids: number[]; way: Way };
+-/** Nobody ever does the same thing at the same time. "song" shares out the moves of the dance, "face" has pairs turn to each other, "own" is everyone for themselves. */
++/** How the others dance around the one in the middle: "song" is the dance of the song, "face" has them all turn to the middle, "own" lets the two sides differ a little. */
+ export type Way = "song" | "face" | "own";
+@@ -84,4 +84,4 @@ function places(form: number, m: number, cap: number, open: boolean): Spot[] {
+ 
+-/** Places for the first half of a line and, after some have changed front for back, for the second. `pals` are the pairs who face each other. */
+-type Set2 = { at: Map<number, Spot>; then: Map<number, Spot>; lead: number[]; pals: Map<number, number> };
++/** Places for the first half of a line and, after some have changed front for back, for the second. `lead` is who dances in the middle. */
++type Set2 = { at: Map<number, Spot>; then: Map<number, Spot>; lead: number[] };
+ /** A whole song's places, worked out once, with everyone walking as short a way as possible between them. */
+@@ -98,3 +98,5 @@ export function plan(ids: number[], form: number, list: Line[], wide: boolean):
+   all.forEach((l, k) => {
+-    const lead = l.ids.filter((i) => ids.includes(i));
++    let lead = l.ids.filter((i) => ids.includes(i));
++    // When nobody sings, someone else gets a moment in the middle, but the last pose is for everyone
++    if (!lead.length && ids.length > 2 && (!list.length || k < all.length - 1)) lead = [ids[(k * 2 + 1) % ids.length]!];
+     const rest = ids.filter((i) => !lead.includes(i));
+@@ -119,7 +121,2 @@ export function plan(ids: number[], form: number, list: Line[], wide: boolean):
+     else if (lead.length) at.set(lead[0]!, [best(-360, 360, want + (k % 2 ? 4 : -4)), -DEEP * 1.15]);
+-    // Pairs of neighbours, nearest first
+-    const pals = new Map<number, number>();
+-    const gap = (a: number, b: number) => Math.hypot(at.get(a)![0] - at.get(b)![0], (at.get(a)![1] - at.get(b)![1]) * 1.7);
+-    const near = rest.flatMap((a, i) => rest.slice(i + 1).map((b) => [a, b, gap(a, b)] as const)).sort((a, b) => a[2] - b[2]);
+-    for (const [a, b, d] of near) if (d < ACROSS * 2.3 && !pals.has(a) && !pals.has(b)) { pals.set(a, b); pals.set(b, a); }
+     // Halfway through, the back comes forward and the front goes back
+@@ -137,3 +134,3 @@ export function plan(ids: number[], form: number, list: Line[], wide: boolean):
+     if (!used.size && rest.length > 1 && flips) rest.forEach((i, j) => { const p = at.get(i)!; then.set(i, [p[0], p[1] + (j % 2 ? 130 : -90)]); });
+-    sets.push({ at, then, lead, pals });
++    sets.push({ at, then, lead });
+     was = then;
+@@ -148,4 +145,12 @@ const walkers = new Map<number, Walker>();
+ export type Placed = { id: number; x: number; z: number; pose: Pose; sings: boolean; glow: number; oops: boolean };
+-/** What someone dances on count i. The song and the beat are shared; the moves and their order are their own. */
+-function part(p: Plan, moves: number[], id: number, n: number, i: number): Count {
++/** Where the one in the middle is, seen from someone else's place: 0 is straight ahead, plus is towards the right. */
++function towards(set: Set2, id: number, half: boolean): number {
++  const at = half ? set.then : set.at;
++  const [me, mid] = [at.get(id)!, at.get(set.lead[0]!)];
++  if (!mid) return 0;
++  const [dx, dz] = [mid[0] - me[0], me[1] - mid[1]];
++  return Math.max(-72, Math.min(72, (Math.atan2(dx, Math.max(60, dz)) * 180) / Math.PI));
++}
++/** What someone dances on count i. The one in the middle does their own part. Everyone else shares one dance, in the same mood, shaped around the middle. */
++function part(p: Plan, moves: number[], id: number, i: number): Count {
+   const k = Math.max(0, p.lines.reduce((a, l, j) => (i >= l.from ? j : a), 0));
+@@ -153,19 +158,24 @@ function part(p: Plan, moves: number[], id: number, n: number, i: number): Count
+   const c = Math.max(0, i - line.from);
+-  const song = (o: number) => MOVES[moves[(k + n + o) % Math.max(1, moves.length)] ?? (id + o) % MOVES.length]!;
++  const main = MOVES[moves[k % Math.max(1, moves.length)] ?? k % MOVES.length]!;
+   if (set.lead.includes(id)) return count(SOLOS[(id + k) % SOLOS.length]!, c % 8, k % 2 > 0);
+-  const pal = set.pals.get(id);
+-  if (line.way === "face" && pal !== undefined && c < 7) {
+-    // One asks with a move, the other answers, then both together as if in a mirror
+-    const left = set.at.get(id)![0] < set.at.get(pal)![0] || (set.at.get(id)![0] === set.at.get(pal)![0] && id < pal);
+-    const m = MOVES[(Math.min(id, pal) * 3 + k * 5) % MOVES.length]!;
+-    const mine = c > 3 || (c < 2) === left;
+-    const v = mine ? count(m, c > 3 ? c : c % 2, !left) : count(REPLY, c, !left);
+-    return { feel: v.feel, q: { ...v.q, yaw: (left ? 1 : -1) * (c > 5 ? 30 : 58) + v.q.yaw * 0.2, look: v.q.look * 0.4, lean: v.q.lean * 0.6 } };
++  const turn = towards(set, id, c >= 5);
++  const x = set.at.get(id)![0];
++  // The two sides mirror each other, like an open door around the middle
++  const flip = set.lead.length === 1 ? x > (set.at.get(set.lead[0]!)?.[0] ?? 0) : k % 2 > 0;
++  if (line.way === "face" && set.lead.length) {
++    // All of them turn to the middle and dance to them, then come back to the front together
++    const v = count(TO[main.feel], c % 8, flip);
++    const w = c % 8 > 6 ? 0.25 : 1;
++    return { feel: v.feel, q: { ...v.q, yaw: turn * w + v.q.yaw, look: v.q.look * 0.3 + turn * 0.15 * w } };
++  }
++  if (line.way === "own" && set.lead.length) {
++    // Now and then a little different: a wave that runs outwards, or two halves with two moves of the same mood
++    if (k % 4 < 2) return count(main, (c + 8 - Math.min(2, Math.round(Math.abs(x) / 420))) % 8, flip);
++    const kin = MOVES.filter((m) => m.feel === main.feel && m !== main);
++    return count(flip ? main : kin[k % kin.length]!, c % 8, flip);
+   }
+-  if (line.way === "own" || line.way === "face") return count(MOVES[(id * 5 + k * 3) % MOVES.length]!, (c + (n % 3) * 2) % 8, (id + k) % 2 > 0);
+-  // Everyone knows the same dance, but each comes in with a different part of it
+-  return count(song(0), (c + (n >= moves.length ? 4 : 0)) % 8, (n + k) % 2 > 0);
++  const v = count(main, c % 8, flip);
++  // Same dance, same count, with heads and shoulders a little towards the middle
++  return { feel: v.feel, q: { ...v.q, yaw: v.q.yaw + turn * 0.22, look: v.q.look * 0.7 + turn * 0.12 } };
+ }
+-/** Listening to the other one: hands easy, weight from foot to foot. */
+-const REPLY = SOLOS[SOLOS.length - 1]!;
+ /** Nobody comes closer to anyone than about this. */
+@@ -202,3 +212,3 @@ export function troupe(p: Plan, ids: number[], moves: number[], beat: number, t:
+   const [k, ahead] = [find(beat), find(beat + 1.4)];
+-  const [line, set, next] = [p.lines[k]!, p.sets[k]!, p.sets[ahead]!];
++  const [line, next] = [p.lines[k]!, p.sets[ahead]!];
+   const second = beat + 1.4 - p.lines[ahead]!.from >= 4;
+@@ -243,3 +253,3 @@ export function troupe(p: Plan, ids: number[], moves: number[], beat: number, t:
+     const w = all[i]!;
+-    const sings = set.lead.includes(id) && beat >= 0 && line.from <= beat;
++    const sings = line.ids.includes(id) && beat >= 0 && line.from <= beat;
+     if (beat < 0) return { id, x: w.x, z: w.z, pose: idle(t, i), sings: false, glow: w.glow, oops: false };
+@@ -248,3 +258,3 @@ export function troupe(p: Plan, ids: number[], moves: number[], beat: number, t:
+     const kind = off ? wrong(off, id, block) : 0;
+-    const { pose, step, oops } = trip(kind, (b) => steps((j) => part(p, moves, id, i, j), b + late), beat, beat - block * 8, t, id);
++    const { pose, step, oops } = trip(kind, (b) => steps((j) => part(p, moves, id, j), b + late), beat, beat - block * 8, t, id);
+     w.s = step;
+--- a/src/game/data.ts
++++ b/src/game/data.ts
+@@ -4,3 +4,3 @@ export const STATS = ["Vocal", "Dance", "Rap", "Charm"] as const;
+ export type Name = { n: string; h: string; man: boolean; from: string };
+-/** Every trainee is invented. Names were checked so that none is a real idol's stage name. */
++/** Every trainee is invented. */
+ const pool = (from: string, man: boolean, s: string): Name[] =>
+@@ -37,2 +37,15 @@ export const NAMES: Name[] = [
+ ];
++/** First names that you also hear in real groups. Only the names are the same: the people here are made up. */
++export const KNOWN: Name[] = [
++  ...pool("Korea", false, "Rora/로라,Minju/민주,Yuna/유나,Yujin/유진,Chaewon/채원,Minji/민지,Jiwoo/지우,Dahyun/다현,Nayeon/나연,Yeji/예지,Seulgi/슬기,Soyeon/소연,Yubin/유빈,Jiyeon/지연,Hayoung/하영,Eunbi/은비,Sohee/소희,Yuri/유리,Haerin/해린"),
++  ...pool("Japan", false, "Asa/아사,Ruka/루카,Sakura/사쿠라,Rei/레이,Moka/모카,Hana/하나,Miyu/미유,Yui/유이,Rina/리나,Mina/미나"),
++  ...pool("China", false, "Yuqi/위치,Xiaoting/샤오팅"),
++  ...pool("Seoul, raised in Los Angeles", false, "Lily/릴리,Ella/엘라"),
++  ...pool("Korea", true, "Minho/민호,Hyunjin/현진,Jihoon/지훈,Jaehyun/재현,Doyoung/도영,Soobin/수빈,Jungwon/정원,Sunghoon/성훈,Mingyu/민규,Yunho/윤호,Minhyuk/민혁,Jaemin/재민,Junho/준호,Wooyoung/우영,Jimin/지민"),
++  ...pool("Japan", true, "Haruto/하루토,Yuta/유타,Yuma/유마,Shotaro/쇼타로,Asahi/아사히,Riku/리쿠"),
++  ...pool("China", true, "Zihao/쯔하오,Hao/하오"),
++  ...pool("Seoul, raised in Melbourne", true, "Joshua/조슈아,Eric/에릭"),
++  ...pool("Seoul, raised in New York", true, "Jake/제이크,Jay/제이"),
++];
++NAMES.push(...KNOWN);
+ export const TRAITS = [
+--- a/src/game/people.ts
++++ b/src/game/people.ts
+@@ -2,3 +2,3 @@ import { type Fit, type Look } from "../art/look.ts";
+ import { AUDITION, clamp, type Four, type Hall, type Idol, int, LINE, type Line, MAX_GROUPS, MAX_TRAINEES, pick, type Queue, rnd, shuffle, SIGN, type State } from "./core.ts";
+-import { NAMES, TRAITS } from "./data.ts";
++import { KNOWN, type Name, NAMES, TRAITS } from "./data.ts";
+ 
+@@ -68,2 +68,3 @@ function meet(s: State, h = s.hall, line = s.audition) {
+ }
++const FIRST = ["Asa", "Rora", "Ruka", "Minju", "Yuna"];
+ /** Hold an audition for girls or for boys, never both. The first is free. */
+@@ -80,3 +81,9 @@ export function hold(s: State, free = false, boys = s.hall?.boys ?? false): bool
+   const want = { Korea: 13, Japan: 5, China: 2, Thailand: 2, Seoul: 2 };
+-  const list = Object.entries(want).flatMap(([from, k]) => open.filter((n) => n.from.startsWith(from)).slice(0, k));
++  // About a third have a name you know from real groups, with the five that were asked for first
++  const ask = (n: Name) => (FIRST.includes(n.n) ? 2 : KNOWN.includes(n) ? 1 : 0);
++  const list = Object.entries(want).flatMap(([from, k]) => {
++    const here = open.filter((n) => n.from.startsWith(from));
++    const known = here.filter(ask).sort((a, b) => ask(b) - ask(a)).slice(0, Math.round(k * 0.4));
++    return [...known, ...here.filter((n) => !ask(n)), ...here.filter((n) => ask(n) && !known.includes(n))].slice(0, k);
++  });
+   list.push(...open.filter((n) => !list.includes(n)).slice(0, LINE - list.length));
+--- a/src/ui/Practice.tsx
++++ b/src/ui/Practice.tsx
+@@ -286,3 +286,3 @@ export function Practice({ id }: { id: number }) {
+   const first = rehearsal(s, g).runs === 0 && !rehearsal(s, g).heard;
+-  const kiwi = hint || (out ? `${e.song.title} is out. You can still practise it, and the next song starts with a new era.` : first ? "Watch a practice first. Everyone has their own moves, so look for someone who looks lost." : faults.length ? "Practise again and look for what is still off." : "Everyone is ready for the stage.");
++  const kiwi = hint || (out ? `${e.song.title} is out. You can still practise it, and the next song starts with a new era.` : first ? "Watch a practice first. The one in the middle has their own part. Look for someone at the side who doesn't match the others." : faults.length ? "Practise again and look for what is still off." : "Everyone is ready for the stage.");
+   const l = TUNES[tune]!.lines[word.line]!;
