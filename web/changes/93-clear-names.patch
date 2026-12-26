@@ -1,0 +1,159 @@
+--- a/src/game/core.ts
++++ b/src/game/core.ts
+@@ -87,3 +87,3 @@ export function begin(company: string, seed: number, boys = false): State {
+   };
+-  s.tidy = 2;
++  s.tidy = 3;
+   s.trend = int(s, 0, GENRES.length - 1);
+@@ -94,2 +94,3 @@ export function begin(company: string, seed: number, boys = false): State {
+ }
+-export const songName = (s: { r: number }) => pick(s, TITLES);
++/** A title nobody on the chart has. */
++export const songName = (s: { r: number; chart?: { t: string }[] }) => { const free = TITLES.filter((t) => !s.chart?.some((c) => c.t === t)); return pick(s, free.length ? free : TITLES); };
+--- a/src/game/data.ts
++++ b/src/game/data.ts
+@@ -104,20 +104,23 @@ export const COVER_SONGS = [
+   { t: "Try and Stop Me", by: "KYRIS", g: 1 },
+-  { t: "Run It Back Again", by: "MIREYA", g: 2 },
++  { t: "Run It Back Again", by: "Haedal", g: 2 },
+   { t: "Right Now, Right Here", by: "ORELLE", g: 3 },
+-  { t: "Who Told You", by: "VYREN", g: 4 },
+-  { t: "Don't Wake Me Yet", by: "CEVRA", g: 5 },
++  { t: "Who Told You", by: "HEX8", g: 4 },
++  { t: "Don't Wake Me Yet", by: "TENFOLD", g: 5 },
+   { t: "Okay, I Like It", by: "MUVIN", g: 0 },
+-  { t: "I Said What I Said", by: "ZENYX", g: 1 },
++  { t: "I Said What I Said", by: "Jumpr", g: 1 },
+ ];
+ /** Groups of this made-up world. Checked against real groups' names. */
+-export const RIVALS = ["VYREN", "KYRIS", "ZENYX", "ORELLE", "LUNEVA", "MIREYA", "SEVEYA", "CEVRA", "ONYXA", "MUVIN", "VELISSE", "ASTRYN"];
++export const RIVALS = ["HEX8", "KYRIS", "Jumpr", "ORELLE", "LUNEVA", "Haedal", "UP2ME", "TENFOLD", "PLAYR", "MUVIN", "COZY7", "Yeoul"];
++/** Their names before those, which sounded too much alike, in the same order. */
++export const LAST_RIVALS = ["VYREN", "KYRIS", "ZENYX", "ORELLE", "LUNEVA", "MIREYA", "SEVEYA", "CEVRA", "ONYXA", "MUVIN", "VELISSE", "ASTRYN"];
+ /** What those groups were called in earlier versions, in the same order. */
+ export const OLD_RIVALS = ["Moonpepper", "Kite-8", "Paper Tigers", "Sugar Comet", "Cloudberry", "Neon Harbor", "Velvet Static", "Glasshouse", "Honeyfox", "Popcorn Club", "Rosewire", "Blue Parade"];
+-/** Song titles, checked against more than a thousand real K-pop songs. */
++/** Song titles: long and short, English and Korean, so no two on the chart sound alike. Checked against thousands of real chart songs. */
+ export const TITLES = [
+-  "That's So Me", "Not Your Background", "Just Like I Said", "Keep It Real Loud", "I'm the One Tonight", "Like It's Mine",
+-  "You Know It's Us", "Can't Tell Me No", "Eyes Up", "One Look Is Enough", "Hold That Thought", "Too Late to Be Shy",
+-  "Oh My, It's Me", "All Eyes, No Fear", "Next Time I See You", "Not Even Close", "So What If I Do", "Heard You Talking",
+-  "Got It Like That", "Tell Me I'm Wrong", "Stay a Little Louder", "Ready or Never", "Nobody Does It Like Me", "Up All Night Again",
+-  "Can You Hear Us", "This Is My Part", "More Than a Maybe", "Turn Around Twice", "Call Me When It's Real", "Back to Me Again",
++  "Overtime", "우리끼리 (Just Us)", "Oh My, It's Me", "Passcode", "3, 2, 1", "Not Even Close",
++  "초록불 (Green Light)", "Halftime", "That's So Me", "운동화 (Running Shoes)", "Goosebumps", "This Is My Part",
++  "Dizzy", "눈치 (Read the Room)", "Up All Night Again", "Side B", "방과 후 (After Class)", "Can't Tell Me No",
++  "Zigzag", "거꾸로 (Upside Down)", "Main Character", "Eyes Up", "첫 무대 (First Stage)", "Hey, Watch This",
++  "Blueprint", "비 오는 날 (Rainy Day)", "Ring Ring Ring", "No Signal", "나답게 (Like Myself)", "Call Me When It's Real",
++  "Fast Lane", "딴생각 (Daydream)", "Bounce Back", "모퉁이 (Corner)", "Ready or Never", "Backflip",
+ ];
+--- a/src/game/renew.ts
++++ b/src/game/renew.ts
+@@ -1,3 +1,3 @@
+ import { AGES, AUDITION, type Idol, pick, rnd, shuffle, type State, TEAM_MAX } from "./core.ts";
+-import { OLD_RIVALS, RIVALS, TITLES } from "./data.ts";
++import { LAST_RIVALS, OLD_RIVALS, RIVALS, TITLES } from "./data.ts";
+ import { AGE_MIX, BOY_FITS, everyone, FEM, GIRL_FITS, girlHair, mostly, naturalHair, side } from "./people.ts";
+@@ -61,3 +61,3 @@ export function renew(s: State): State {
+   if (s.day === undefined) for (const i of everyone(s)) i.age = Math.min(i.age, AGES[1]);
+-  if (s.tidy !== 2) {
++  if ((s.tidy ?? 0) < 2) {
+     if (s.groups.length + s.past.length && !s.show && !s.before) for (const i of s.trainees) i.old = true;
+@@ -65,2 +65,14 @@ export function renew(s: State): State {
+   }
++  // The names on the song chart sounded too much alike. Your own songs keep theirs
++  if ((s.tidy ?? 0) < 3) {
++    const mine = s.chart.filter((c) => c.mine !== undefined).map((c) => c.t);
++    const hits = shuffle(s, TITLES.filter((t) => !mine.includes(t)));
++    s.chart.forEach((c, k) => {
++      if (c.mine !== undefined) return;
++      const at = LAST_RIVALS.indexOf(c.by);
++      if (at >= 0) c.by = RIVALS[at]!;
++      c.t = hits[k % hits.length]!;
++    });
++    s.tidy = 3;
++  }
+   const show = s.show;
+--- a/src/ui/Audition.tsx
++++ b/src/ui/Audition.tsx
+@@ -12,3 +12,3 @@ import { open } from "../game/ask.ts";
+ import { intro } from "../game/past.ts";
+-import { Age, Art, Btn, Face, GroupPick, Screen, Stars, Tabs, useGame } from "./kit.tsx";
++import { Age, Art, Btn, Face, GroupPick, Kinds, Screen, Stars, Tabs, useGame } from "./kit.tsx";
+ import { acting, HALL, Louder, own, scratched, useTurn, Words } from "./Turn.tsx";
+@@ -178,2 +178,3 @@ function Room({ who }: { who?: number }) {
+           {!again && earlier(s) ? <Btn kind="line" className="absolute! bottom-2 left-2 shadow-lg" label={`Go back to ${earlier(s)!.n}`} onClick={() => next(callBack)}>‹ {earlier(s)!.n}</Btn> : null}
++          {again ? null : <Kinds boys={h.boys} onPick={() => next(swapKind)} className="absolute right-2 bottom-2 shadow-lg" />}
+           <Louder step={step} />
+@@ -186,3 +187,2 @@ function Room({ who }: { who?: number }) {
+           {step === 1 ? <Btn onClick={() => { setMenu(false); setAsk({ id: i.id, tab: 1, more: more + 1 }); }}>Hear another song</Btn> : null}
+-          <Btn onClick={() => { setMenu(false); act(swapKind); }}>Change to a {h.boys ? "girl" : "boy"} group</Btn>
+           {h.step < 2 ? <Btn onClick={() => move(true)}>Skip ahead to the {h.step ? "dancing" : "singing"}</Btn> : null}
+@@ -210,11 +210,4 @@ function Room({ who }: { who?: number }) {
+ 
+-/** Pressed the wrong one? This changes between girls and boys until the survival show starts. */
+-function SwitchKind({ className = "" }: { className?: string }) {
+-  const { s, act } = useGame();
+-  const to = s.hall!.boys ? "girl" : "boy";
+-  return <Btn kind="line" className={`text-xs! ${className}`} label={`Change to a ${to} group`} onClick={() => act(swapKind)}>⇄ {to === "boy" ? "Boy" : "Girl"} group</Btn>;
+-}
+-
+ /** Everyone's picture with your stars, where you decide who goes into the show. */
+-function Board({ ids, setIds }: { ids: number[]; setIds: (v: number[]) => void }) {
++function Board({ ids: all, setIds }: { ids: number[]; setIds: (v: number[]) => void }) {
+   const { s, act, back, go } = useGame();
+@@ -224,2 +217,4 @@ function Board({ ids, setIds }: { ids: number[]; setIds: (v: number[]) => void }
+   const i = list.find((p) => p.id === last);
++  // After a change between girls and boys, only the people on this board count
++  const ids = all.filter((id) => list.some((p) => p.id === id));
+   const max = places(s);
+@@ -233,3 +228,3 @@ function Board({ ids, setIds }: { ids: number[]; setIds: (v: number[]) => void }
+   return (
+-    <Screen title="Your audition board" sub={ids.length >= max && max < list.length ? `${max} picked, and that is all your money can pay for` : `${list.length} ${h.boys ? "boys" : "girls"}, ${ids.length} picked. Pick as many as you like`} onBack={back} right={<SwitchKind />}>
++    <Screen title="Audition board" sub={ids.length >= max && max < list.length ? `${max} picked, and that is all your money can pay for` : `${list.length} ${h.boys ? "boys" : "girls"}, ${ids.length} picked. Pick as many as you like`} onBack={back} right={<Kinds boys={h.boys} onPick={() => act(swapKind)} />}>
+       <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-6 gap-1 rounded-2xl border-2 border-line bg-cork p-1 side:grid-cols-8 [@media(max-height:480px)]:grid-cols-12">
+--- a/src/ui/Cast.tsx
++++ b/src/ui/Cast.tsx
+@@ -10,3 +10,3 @@ import { COACHES, CONCEPTS, COVER_SONGS, FANDOMS, GENRES, GROUP_NAMES, STATS } f
+ import { autoCoach, autoHeart, balance, bestCoach, canReopen, coachDay, cover, crew, type Draft, draft, type Idol, endRound, form, front, isFresh, launchCost, line, lookOf, mixTeams, mostly, openShow, pick, reopen, rnd, shift, side, SIZE, skipShow, startPractice, suggest, swapKind, type Song, type Team, TEAM_MAX, teamRange, who, won } from "../game/engine.ts";
+-import { Age, Art, Bar, Btn, cast, Colour, Face, Field, Parts, Pages, Pick, room, Screen, step, Tabs, useGame } from "./kit.tsx";
++import { Age, Art, Bar, Btn, cast, Colour, Face, Field, Kinds, Pages, Parts, Pick, room, Screen, step, Tabs, useGame } from "./kit.tsx";
+ 
+@@ -102,3 +102,2 @@ export function Performance({ show, song, long, title, names, onEnd, sung, onAll
+ /** Groups are all girls or all boys. */
+-const Sides = ({ boys, onPick }: { boys: boolean; onPick: (b: boolean) => void }) => <Tabs list={["Girl group", "Boy group"]} value={boys ? 1 : 0} onPick={(i) => onPick(i === 1)} />;
+ const TEAMS = [["#f07aa8", "#ffc3da"], ["#6f9be8", "#bfdcff"], ["#e8b04a", "#ffe9ae"], ["#6cc3a0", "#c4f0dd"], ["#a98be8", "#dccffa"], ["#f0906c", "#ffd3c2"], ["#5fb8cf", "#bfeaf5"], ["#c58ad0", "#f2d0f5"]] as const;
+@@ -136,3 +135,3 @@ export function ShowFlow() {
+     >
+-      {isFresh(s, !boys) ? <Sides boys={boys} onPick={setBoys} /> : null}
++      {isFresh(s, !boys) ? <Kinds boys={boys} onPick={setBoys} /> : null}
+       {canReopen(s) ? (sure
+@@ -319,3 +318,3 @@ export function Form() {
+     <Screen title="Choose the line-up" sub={Object.keys(points).length ? "Best of the show first. Ages are on the pictures" : `${d.ids.length} of ${size} picked`} onBack={back}>
+-      {isFresh(s, !boys) ? <Sides boys={boys} onPick={(b) => { setBoys(b); setSheet(0); setSize(Math.min(5, side(s, b).length)); setD({ ...d, ids: [] }); }} /> : null}
++      {isFresh(s, !boys) ? <Kinds boys={boys} onPick={(b) => { setBoys(b); setSheet(0); setSize(Math.min(5, side(s, b).length)); setD({ ...d, ids: [] }); }} /> : null}
+       <div className="flex gap-1.5">
+--- a/src/ui/Turn.tsx
++++ b/src/ui/Turn.tsx
+@@ -86,3 +86,3 @@ export const Louder = ({ step }: { step: number }) => {
+   const { muted, toggle } = useSound();
+-  return step && muted ? <Btn kind="main" className="absolute! bottom-2 right-2 px-4 whitespace-nowrap shadow-lg" onClick={() => { wake(); toggle(); }}>{step === 1 ? "Turn sound on to hear them" : "Turn sound on"}</Btn> : null;
++  return step && muted ? <Btn kind="main" className="absolute! right-2 bottom-17 px-4 whitespace-nowrap shadow-lg" onClick={() => { wake(); toggle(); }}>{step === 1 ? "Turn sound on to hear them" : "Turn sound on"}</Btn> : null;
+ };
+--- a/src/ui/kit.tsx
++++ b/src/ui/kit.tsx
+@@ -245,2 +245,14 @@ export function GroupPick({ off, onPick }: { off?: boolean; onPick: (boys: boole
+ }
++/** Girl group or boy group, always both in view with yours filled in. Tap the other one to change. */
++export function Kinds({ boys, onPick, className = "" }: { boys: boolean; onPick: (boys: boolean) => void; className?: string }) {
++  return (
++    <div role="group" aria-label="Girl group or boy group" className={`flex rounded-3xl border-2 border-line bg-paper p-0.5 ${className}`}>
++      {[false, true].map((b) => (
++        <button key={String(b)} type="button" aria-pressed={b === boys} onClick={() => { if (b !== boys) onPick(b); }} className={`min-h-11 flex-1 rounded-3xl px-2.5 text-xs leading-tight font-bold whitespace-nowrap transition active:scale-95 md:px-5 md:text-base ${b !== boys ? "text-muted" : b ? "bg-boy text-btnink shadow-[0_2px_0_var(--boyline)]" : "bg-btn text-btnink shadow-[0_2px_0_var(--btnline)]"}`}>
++          {b ? "Boy group" : "Girl group"}
++        </button>
++      ))}
++    </div>
++  );
++}
+ /** Steps through a long list when there is more than fit. */
