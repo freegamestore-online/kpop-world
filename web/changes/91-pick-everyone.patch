@@ -1,0 +1,22 @@
+--- a/src/ui/Audition.tsx
++++ b/src/ui/Audition.tsx
+@@ -225,2 +225,3 @@ function Board({ ids, setIds }: { ids: number[]; setIds: (v: number[]) => void }
+   const max = places(s);
++  const good = list.filter((p) => rated(s, p.id) >= 3).map((p) => p.id);
+   const tap = (id: number) => {
+@@ -252,5 +253,12 @@ function Board({ ids, setIds }: { ids: number[]; setIds: (v: number[]) => void }
+       </div>
+-      <div className="grid grid-cols-3 gap-1.5">
+-        {(["Talk again", "Hear song again", "See dance again"] as const).map((n, k) => <Btn key={n} className="px-1!" off={!i} label={i ? `${n}: ${i.n}` : n} onClick={() => { wake(); act((d) => { d.hall!.see = i!.id; d.hall!.part = k as 0; }); }}>{n}</Btn>)}
+-      </div>
++      {i ? (
++        <div className="grid grid-cols-3 gap-1.5">
++          {(["Talk again", "Hear song again", "See dance again"] as const).map((n, k) => <Btn key={n} className="px-1!" label={`${n}: ${i.n}`} onClick={() => { wake(); act((d) => { d.hall!.see = i.id; d.hall!.part = k as 0; }); }}>{n}</Btn>)}
++        </div>
++      ) : (
++        <div className="grid grid-cols-2 gap-1.5">
++          <Btn onClick={() => setIds(ids.length ? [] : list.slice(0, max).map((p) => p.id))}>{ids.length ? "Pick nobody" : max < list.length ? `Pick the first ${max}` : "Pick everyone"}</Btn>
++          <Btn off={!good.length} onClick={() => setIds(good.slice(0, max))}>Pick 3 stars and up</Btn>
++        </div>
++      )}
+       <Btn kind="main" onClick={() => { const n = act((d) => { const b = d.hall!.boys; finish(d, ids); return side(d, b).length; }); back(); if (ids.length && n >= 4 && (!s.show || s.show.phase === "done")) go({ k: "show" }); }}>{ids.length ? `Send ${ids.length} to the survival show${s.cash >= ids.length * SIGN ? ` for ${won(ids.length * SIGN)}` : ""}` : "Send everyone home"}</Btn>
