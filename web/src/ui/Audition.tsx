@@ -54,13 +54,13 @@ function Invite() {
 }
 
 const hello = (i: Idol) => HELLO[i.id % HELLO.length]!.replace("{n}", i.n).replace("{a}", String(i.age)) + " " + intro(i);
-/** Everything said so far, newest at the bottom, like a script. Takes the free space when there is some. */
+/** Everything said so far, newest at the bottom, like a script. Built from the bottom up, so the newest line stays in view when its size changes. */
 function Script({ i, lines }: { i: Idol; lines: Line[] }) {
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [lines.length, i.id]);
+  useEffect(() => { if (box.current) box.current.scrollTop = 0; }, [lines.length, i.id]);
   return (
-    <div ref={box} className="flex h-20 min-h-14 shrink flex-col overflow-y-auto rounded-2xl border-2 border-line bg-panel px-3 py-2 text-base leading-snug md:px-4 md:text-xl side:h-auto side:flex-1 [@media(min-height:740px)]:h-32" aria-live="polite" aria-label="What was said">
-      <div className="mt-auto space-y-1">
+    <div ref={box} className="flex h-20 min-h-14 shrink flex-col-reverse overflow-y-auto rounded-2xl border-2 border-line bg-panel px-3 py-2 text-base leading-snug md:px-4 md:text-xl side:h-auto side:flex-1 [@media(min-height:740px)]:h-32" aria-live="polite" aria-label="What was said">
+      <div className="space-y-1">
         {lines.map(([who, text], k) => (
           <p key={k} className={who === 2 ? "text-sm text-muted" : k === lines.length - 1 ? "font-bold" : ""}>{who === 2 ? null : <b className={who ? "text-accent" : "text-ink"}>{who ? i.n : "You"}: </b>}{text}</p>
         ))}
