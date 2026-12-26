@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const MODEL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2";
 const LIVE = process.env.VOICE_LIVE ?? "https://kpop-world.freegamestore.online/voice/";
-const MINUTES = Number(process.env.SPEECH_MINUTES ?? 0);
+const MINUTES = Number(process.env.SPEECH_MINUTES ?? 130);
 const VERSION = "1";
 const SOME = 14;
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));

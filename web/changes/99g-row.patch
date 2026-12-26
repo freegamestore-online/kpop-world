@@ -1,0 +1,7 @@
+--- a/src/ui/Studio.tsx
++++ b/src/ui/Studio.tsx
+@@ -115,3 +115,3 @@ export function Home() {
+       </button>
+-      {other?.v ? <Btn onClick={() => go(other.v!)} className="justify-between! gap-3 px-4! lg:tall:flex-col lg:tall:gap-0"><span className="text-left">{other.t}</span><span className="truncate text-xs font-normal rail:whitespace-normal rail:text-right lg:tall:text-center">{other.d}</span></Btn> : null}
++      {other?.v ? <Btn onClick={() => go(other.v!)} className="justify-between! gap-3 px-4! lg:tall:flex-col lg:tall:gap-0.5 lg:tall:leading-tight"><span className="text-left">{other.t}</span><span className="truncate text-xs font-normal rail:whitespace-normal rail:text-right lg:tall:text-center">{other.d}</span></Btn> : null}
+       <div className="grid grid-cols-3 gap-1.5">
