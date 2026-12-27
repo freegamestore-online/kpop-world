@@ -1,0 +1,99 @@
+--- a/src/ui/Producers.tsx
++++ b/src/ui/Producers.tsx
+@@ -3 +3,2 @@ import { type C2, dark, light } from "../art/kit.ts";
+-import { cosy, type Fit, type Look } from "../art/look.ts";
++import { cosy } from "../art/look.ts";
++import { LOOKS, TINT, WEAR } from "../art/staff.ts";
+@@ -4,0 +6 @@ import { lineup } from "../art/stage.ts";
++import { castOf } from "../audio/band.ts";
+@@ -7 +9 @@ import { CONCEPTS, GENRES } from "../game/data.ts";
+-import { chosen, crew, eraSongs, type Group, hunch, type Idol, meet, nextEra, PLAYS, PRODUCERS, producerOf, settle, songOf, take } from "../game/engine.ts";
++import { bestFor, chosen, crew, eraSongs, type Group, hunch, type Idol, meet, nextEra, PLAYS, PRODUCERS, producerOf, recast, settle, songOf, take } from "../game/engine.ts";
+@@ -13,6 +14,0 @@ import { useEra } from "./Make.tsx";
+-const look = (l: Partial<Look>): Look => ({ skin: 1, face: 1, eye: 1, iris: "#4a3328", brow: 1, lip: "#d98d8a", mark: 0, man: false, tall: 1.02, hair: 0, hairC: "#1f1a1d", tipC: "#1f1a1d", shadow: "", gem: 0, ...l });
+-const wear = (l: Look, f: Partial<Fit>): Fit => ({ hair: l.hair, hairC: l.hairC, tipC: l.tipC, lip: l.lip, shadow: "", gem: 0, top: 9, coat: 0, bottom: 7, shoes: 0, acc: 0, c1: "#8fb7d9", c2: "#3b4256", c3: "#f2efe8", pat: 0, plain: 2, ...f });
+-const LOOKS = [look({ hair: 2, eye: 2 }), look({ man: true, hair: 10, tall: 0.98 }), look({ hair: 1, eye: 3, face: 2, hairC: "#2a1e1b", tipC: "#2a1e1b" })];
+-const WEAR = [wear(LOOKS[0]!, { top: 5, c1: "#f0b8c4", c2: "#6b5f86", c3: "#5d6b8c", bottom: 0 }), wear(LOOKS[1]!, { top: 3, c1: "#4d5b6e", c2: "#272b35", c3: "#3a3f4b", bottom: 0, acc: 3 }), wear(LOOKS[2]!, { top: 9, c1: "#a9cdb6", c2: "#4a5368", acc: 4 })];
+-const TINT = [["#b88fb8", "#f6d5df"], ["#5b6d92", "#c9d3ea"], ["#5f9a94", "#d6ebdf"]] as const;
+-
+@@ -69,5 +64,0 @@ function speakers(x: C2, w: number, h: number, c: string, beat: number) {
+-/** The concept that suits a song best and is not the one the group has now. */
+-const suits = (genre: number, now: number) => {
+-  const all = CONCEPTS.map((_, i) => i).filter((i) => CONCEPTS[i]!.genres.includes(genre));
+-  return all.includes(now) ? now : (all[0] ?? now);
+-};
+@@ -136 +127 @@ export function Producers({ g, m, back }: { g: Group; m: Idol[]; back: () => voi
+-      const kind = suits(TRACKS[q.desk!.took[0]!]!.g, q.era.concept);
++      const kind = bestFor(TRACKS[q.desk!.took[0]!]!.g, q.era.concept);
+@@ -198 +189 @@ export function SongRoom({ id }: { id: number }) {
+-  const { g, set, m, back, muted, act } = useEra(id);
++  const { g, set, m, back, muted, act, go } = useEra(id);
+@@ -222 +213 @@ export function SongRoom({ id }: { id: number }) {
+-      right={<Btn kind="main" onClick={() => { if (on) return halt(); wake(); player.current = play(song, { muted, what: track ? "full" : true, low: m.filter((i) => i.man).length * 2 > m.length }); setOn(true); }}>{on ? "Stop" : "Play"}</Btn>}
++      right={<Btn kind="main" onClick={() => { if (on) return halt(); wake(); player.current = play(song, { muted, what: track ? "full" : true, cast: castOf(m), low: m.filter((i) => i.man).length * 2 > m.length }); setOn(true); }}>{on ? "Stop" : "Play"}</Btn>}
+@@ -234 +225 @@ export function SongRoom({ id }: { id: number }) {
+-                <Btn key={i.id} on={has} className="px-0.5! text-[0.6875rem]! leading-none" onClick={() => set((e) => { const p = eraSongs(e)[which % all.length]!.parts; p[k as 0] = has ? p[k as 0].filter((x) => x !== i.id) : [...p[k as 0], i.id]; })}>
++                <Btn key={i.id} on={has} className="px-0.5! text-[0.6875rem]! leading-none" onClick={() => set((e) => { const x = eraSongs(e)[which % all.length]!; const p = x.parts[k as 0]; recast(x, k, has ? p.filter((q) => q !== i.id) : [...p, i.id]); })}>
+@@ -245,0 +237 @@ export function SongRoom({ id }: { id: number }) {
++      <Btn kind="main" onClick={() => { halt(); go({ k: "record", id }); }}>Go to the recording studio</Btn>
+--- a/src/ui/Release.tsx
++++ b/src/ui/Release.tsx
+@@ -33 +33 @@ export function Release({ id }: { id: number }) {
+-              <button type="button" disabled={!FIX[p.n]} onClick={() => go({ k: FIX[p.n]!, id })} className="flex min-h-11 w-full items-center gap-2 rounded-2xl bg-panel px-3 py-1 text-left">
++              <button type="button" disabled={!FIX[p.n]} onClick={() => go({ k: /singing room/.test(p.why) ? "sing" : FIX[p.n]!, id })} className="flex min-h-11 w-full items-center gap-2 rounded-2xl bg-panel px-3 py-1 text-left">
+--- a/src/ui/Studio.tsx
++++ b/src/ui/Studio.tsx
+@@ -44,0 +45 @@ function advice(s: State): Tip {
++  if (g && g.era.song.track !== undefined && !g.era.song.rec) return { t: `Record ${g.era.song.title}`, d: `${g.name} and the producers are in the studio`, v: { k: "record", id: g.id } };
+@@ -116,0 +118,4 @@ export function Home() {
++      <div className="grid grid-cols-2 gap-1.5">
++        <Btn onClick={() => go({ k: "board" })}>Board meeting{s.board?.week === s.week && s.board.ideas.every((i) => i.ans !== undefined) ? "" : " •"}</Btn>
++        <Btn onClick={() => go({ k: "staff" })}>Your staff</Btn>
++      </div>
+--- a/src/ui/Turn.tsx
++++ b/src/ui/Turn.tsx
+@@ -6 +6 @@ import { attempt, idle, naming, routine, singing } from "../art/pose.ts";
+-import { beats, damaged, place, singer, solo, TUNES } from "../audio/sing.ts";
++import { beats, LEAD, place, singer, solo, TUNES } from "../audio/sing.ts";
+@@ -16,2 +16,2 @@ const DANCE = 33;
+-/** The song and the music for a dance that someone prepared. Spread out by chance, and always the same for the same person. */
+-export const own = (id: number) => ({ song: ((id * 2654435761) >>> 13) % TUNES.length, hit: ((id * 1597334677) >>> 11) % COVER_SONGS.length });
++/** The song and the music for a dance that someone prepared. No two of the 24 people in one audition bring the same song. */
++export const own = (id: number) => ({ song: (id * 7 + Math.floor(id / 24) * 5) % TUNES.length, hit: ((id * 1597334677) >>> 11) % COVER_SONGS.length });
+@@ -64 +64 @@ export function acting(i: Idol, step: number, pick: number, b: number, t: number
+-  if (step === 1) return { pose: singing(i.id, b, i.s[3] / 100, t), mood: b > 1 && b < beats(pick) - 0.4 ? "sing" : undefined };
++  if (step === 1) return { pose: singing(i.id, b, i.s[3] / 100, t), mood: b > LEAD - 0.2 && b < beats(pick) - 1.2 ? "sing" : undefined };
+@@ -78,2 +78,2 @@ export function Words({ i, step, pick, turn }: { i: Idol; step: number; pick: nu
+-        <p className="text-lg leading-tight font-bold md:text-2xl" aria-label={l.w.join(" ").replace(/- /g, "")}>
+-          {l.w.map((w, k) => <span key={k} className={k === word.at && on ? "text-accent underline" : k < word.at || !on ? "" : "text-muted"}>{w.endsWith("-") ? w.slice(0, -1) : `${w} `}</span>)}
++        <p className="text-lg leading-tight font-bold md:text-2xl" aria-label={l.w.join(" ")}>
++          {l.w.map((w, k) => <span key={k} className={k === word.at && on ? "text-accent underline" : k < word.at || !on ? "" : "text-muted"}>{`${w} `}</span>)}
+@@ -85 +85 @@ export function Words({ i, step, pick, turn }: { i: Idol; step: number; pick: nu
+-export const Louder = ({ step }: { step: number }) => {
++export const Louder = ({ step, at = "bottom-17 left-2" }: { step: number; at?: string }) => {
+@@ -87 +87 @@ export const Louder = ({ step }: { step: number }) => {
+-  return step && muted ? <Btn kind="main" className="absolute! bottom-17 left-2 px-4 whitespace-nowrap shadow-lg" onClick={() => { wake(); toggle(); }}>{step === 1 ? "Turn sound on to hear them" : "Turn sound on"}</Btn> : null;
++  return step && muted ? <Btn kind="main" className={`absolute! ${at} px-4 whitespace-nowrap shadow-lg`} onClick={() => { wake(); toggle(); }}>{step === 1 ? "Turn sound on to hear them" : "Turn sound on"}</Btn> : null;
+@@ -89 +88,0 @@ export const Louder = ({ step }: { step: number }) => {
+-export const scratched = () => (damaged.length ? ` Voice lines damaged: ${damaged.join(" ")}` : "");
+@@ -106 +105 @@ export function Watch({ i, onBack }: { i: Idol; onBack: () => void }) {
+-            label={`${i.n} in the audition room.${scratched()}`}
++            label={`${i.n} in the audition room.`}
+--- a/src/ui/pages.tsx
++++ b/src/ui/pages.tsx
+@@ -4,0 +5 @@ import { Album, Fans, GoodsRoom, Hub, Members, Money, Release } from "./Group.ts
++import { Meeting, StaffRoom } from "./Board.tsx";
+@@ -9 +10,2 @@ import { Goals, Person, Rooms, Wall } from "./Studio.tsx";
+-import { Practice } from "./Practice.tsx";
++import { Practice, Singing } from "./Practice.tsx";
++import { RecordRoom } from "./Record.tsx";
+@@ -14,2 +16,2 @@ import { Work } from "./Work.tsx";
+-const PLAIN = { audition: Audition, show: ShowFlow, form: Form, rooms: Rooms, past: Wall, goals: Goals };
+-const OF = { person: Person, group: Hub, song: SongRoom, dance: DanceRoom, style: StyleRoom, album: Album, goods: GoodsRoom, fans: Fans, money: Money, members: Members, release: Release, era: ConceptRoom, stylist: Stylist, work: Work, clips: Clips, practice: Practice };
++const PLAIN = { audition: Audition, show: ShowFlow, form: Form, rooms: Rooms, past: Wall, goals: Goals, board: Meeting, staff: StaffRoom };
++const OF = { person: Person, group: Hub, song: SongRoom, dance: DanceRoom, style: StyleRoom, album: Album, goods: GoodsRoom, fans: Fans, money: Money, members: Members, release: Release, era: ConceptRoom, stylist: Stylist, work: Work, clips: Clips, practice: Practice, sing: Singing, record: RecordRoom };
+--- a/src/ui/views.ts
++++ b/src/ui/views.ts
+@@ -2 +2 @@
+-export type View = { k: "audition" | "show" | "form" | "rooms" | "past" | "goals" } | { k: "person" | "group" | "song" | "dance" | "style" | "album" | "goods" | "fans" | "money" | "members" | "release" | "era" | "stylist" | "work" | "clips" | "practice"; id: number; who?: number };
++export type View = { k: "audition" | "show" | "form" | "rooms" | "past" | "goals" | "board" | "staff" } | { k: "person" | "group" | "song" | "dance" | "style" | "album" | "goods" | "fans" | "money" | "members" | "release" | "era" | "stylist" | "work" | "clips" | "practice" | "sing" | "record"; id: number; who?: number };
