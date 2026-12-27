@@ -1,0 +1,104 @@
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -69 +69 @@ export default function App() {
+-              <p>Every trainee, group, company, brand and new song here is invented. The music is made by the game itself, and the producers' songs, and everything trainees and reporters say, use computer voices made with Kokoro (Apache 2.0). The 3D people are built from the free (CC0) sample characters that VRoid gives away. The trainees' answers were written for the game, and no AI service is used. The audition voices are real singers from VocalSet by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo (licence CC BY 4.0), cut and changed for each trainee. "Row, Row, Row Your Boat" is a song from 1852 that anyone may sing. The fans are part of the game, and your letters never leave this device.</p>
++              <p>Every trainee, group, company, brand and new song here is invented. The music is made by the game itself, and everything that is sung or said uses computer voices made with Kokoro (Apache 2.0), recorded before you play. The 3D people are built from the free (CC0) sample characters that VRoid gives away. The trainees' answers were written for the game, and no AI service runs while you play. The fans are part of the game, and your letters never leave this device.</p>
+--- a/src/ui/Audition.tsx
++++ b/src/ui/Audition.tsx
+@@ -7 +7 @@ import type { Dancer } from "../art/stage.ts";
+-import { TUNES } from "../audio/sing.ts";
++import { ready, singer, TUNES } from "../audio/sing.ts";
+@@ -16 +16 @@ import { hello, THIS, YES } from "../game/speech.ts";
+-import { acting, HALL, Louder, own, scratched, useTurn, Words } from "./Turn.tsx";
++import { acting, HALL, Louder, own, useTurn, Words } from "./Turn.tsx";
+@@ -117 +117 @@ function Room({ who }: { who?: number }) {
+-    if (!muted) void speak(wake(), i, again ? [] : first(i), ms);
++    if (!muted) { void speak(wake(), i, again ? [] : first(i), ms); ready(pick, singer(i)); }
+@@ -172 +172 @@ function Room({ who }: { who?: number }) {
+-            label={`The audition room from your desk. ${i.n} stands in front of you.${scratched()}`}
++            label={`The audition room from your desk. ${i.n} stands in front of you.`}
+@@ -214 +214 @@ function Room({ who }: { who?: number }) {
+-          {step === 2 ? <p className="px-1 text-center text-xs leading-tight text-muted pad:col-span-2">Visuals means style and stage presence.</p> : null}
++          {step === 2 ? <p className="px-1 text-center text-xs leading-tight text-muted pad:col-span-2">Visuals means clothes, colours that go together, and stage presence.</p> : null}
+--- a/src/ui/Cast.tsx
++++ b/src/ui/Cast.tsx
+@@ -6,0 +7 @@ import { dressed } from "../art/practice.ts";
++import { type Band, castOf } from "../audio/band.ts";
+@@ -8 +9 @@ import { singer } from "../audio/sing.ts";
+-import { type Player, play, lineAt, sections, stop, type Sung, voiced, type What } from "../audio/synth.ts";
++import { type Player, play, lineAt, sections, stop, type Sung, voiced, warm, type What } from "../audio/synth.ts";
+@@ -23 +24 @@ export function Performance({ show, song, long, title, names, onEnd, sung, onAll
+-  const { muted } = useGame();
++  const { s, muted } = useGame();
+@@ -37,0 +39,3 @@ export function Performance({ show, song, long, title, names, onEnd, sung, onAll
++  // A group sings its song in its own voices
++  const [group] = useState(() => (sung || song.track === undefined ? [] : crew(s, show.cast.map((d) => d.id))));
++  const band = useRef<Band>(undefined);
+@@ -42,2 +46,4 @@ export function Performance({ show, song, long, title, names, onEnd, sung, onAll
+-    void voiced(song, low).finally(() => setReady(true));
+-    return () => window.clearTimeout(wait);
++    let gone = false;
++    const own = group.length ? warm(song, what, castOf(group), () => gone).then((v) => { band.current = v; return !!v; }) : Promise.resolve(false);
++    void own.then((v) => v || voiced(song, low)).finally(() => setReady(true));
++    return () => { gone = true; window.clearTimeout(wait); };
+@@ -62 +68 @@ export function Performance({ show, song, long, title, names, onEnd, sung, onAll
+-    player.current = play(song, { muted, what, sung: track, low, who: (b) => (centre(b) ?? 0) % 3 });
++    player.current = play(song, { muted, what, sung: track, low, cast: castOf(group), band: band.current, who: (b) => (centre(b) ?? 0) % 3 });
+@@ -108 +114 @@ export function Performance({ show, song, long, title, names, onEnd, sung, onAll
+-          <p className="text-xl leading-tight" aria-label={now.w.join(" ").replace(/- /g, "")}>{now.w.map((w, k) => <span key={k} className={k === at!.at ? "text-[#ffb3d4] underline" : k < at!.at ? "" : "opacity-60"}>{w.endsWith("-") ? w.slice(0, -1) : `${w} `}</span>)}</p>
++          <p className="text-xl leading-tight" aria-label={now.w.join(" ")}>{now.w.map((w, k) => <span key={k} className={k === at!.at ? "text-[#ffb3d4] underline" : k < at!.at ? "" : "opacity-60"}>{`${w} `}</span>)}</p>
+--- a/src/ui/Clips.tsx
++++ b/src/ui/Clips.tsx
+@@ -1,0 +2 @@ import { useEffect, useMemo, useRef, useState } from "react";
++import { booked as outfit } from "../art/booth.ts";
+@@ -4,0 +6 @@ import { lines } from "../art/troupe.ts";
++import { castOf } from "../audio/band.ts";
+@@ -34 +36 @@ function Dance({ g, m, c, song, burst }: Props) {
+-    const people = c.kind === 5 ? cast(front(m, g.leader)).map(dressed) : cast(front(m, g.leader), era.fits);
++    const people = c.kind === 8 ? cast(front(m, g.leader)).map((d) => outfit(d, true)) : c.kind === 5 ? cast(front(m, g.leader)).map((d) => dressed(d)) : cast(front(m, g.leader), era.fits);
+@@ -49 +51 @@ function Dance({ g, m, c, song, burst }: Props) {
+-    sound.current = on ? null : play(own, { muted, what: false, low: (solo ? [who] : m).filter((i) => i.man).length > 0 });
++    sound.current = on ? null : play(own, { muted, what: false, cast: castOf(solo ? [who] : m), low: (solo ? [who] : m).filter((i) => i.man).length > 0 });
+--- a/src/ui/Group.tsx
++++ b/src/ui/Group.tsx
+@@ -4 +4 @@ import { logo } from "../art/goods.ts";
+-import { onStage } from "../art/look.ts";
++import { GLASSES, onStage } from "../art/look.ts";
+@@ -7,2 +7,2 @@ import { CONCEPTS, PLANS, STATS } from "../game/data.ts";
+-import { albumName, APP, balance, big, calls, chem, crew, danceScore, front, goodsWeek, invest, isOut, known, openFaults, releaseCost, songScore, styleScore, undecided, upkeep, wait, waiting, won } from "../game/engine.ts";
+-import { Art, Bar, Btn, cast, Pick, room, Screen, StageName, step, Tabs, useGame, useGroup } from "./kit.tsx";
++import { albumName, APP, balance, big, calls, chem, crew, danceScore, front, goodsWeek, invest, isOut, isRecorded, known, openFaults, REDRESS, redress, releaseCost, SENSE, sense, songScore, styleScore, undecided, upkeep, wait, waiting, won } from "../game/engine.ts";
++import { Art, Bar, Btn, cast, Face, Pick, room, Screen, StageName, step, Tabs, useGame, useGroup } from "./kit.tsx";
+@@ -27 +26,0 @@ export function Hub({ id }: { id: number }) {
+-  const faults = !out && undecided(g) ? "!" : out ? 0 : openFaults(s, g).length;
+@@ -35 +34,5 @@ export function Hub({ id }: { id: number }) {
+-  const drill = tile("Practice room", out ? "Go in" : undecided(g) ? "Someone is ill" : faults ? `${faults} to fix` : "Go in", { k: "practice", id }, faults);
++  const drill = [false, true].map((sing) => {
++    const n = out ? 0 : openFaults(s, g).filter((f) => f.kind > 4 === sing).length;
++    const ill = !out && undecided(g) && !sing;
++    return tile(sing ? "Singing room" : "Dance room", ill ? "Someone is ill" : n ? `${n} to fix` : "Go in", { k: sing ? "sing" : "practice", id }, ill ? "!" : n);
++  });
+@@ -55 +58 @@ export function Hub({ id }: { id: number }) {
+-          <div className="grid grid-cols-3 gap-1">
++          <div className="grid grid-cols-4 gap-1">
+@@ -56,0 +60 @@ export function Hub({ id }: { id: number }) {
++            {tile("Recording", needsSong(g) ? "Song first" : isRecorded(e.song) ? "Done" : "Go in", { k: "record", id })}
+@@ -66 +70 @@ export function Hub({ id }: { id: number }) {
+-      <div className={`grid gap-1 ${out ? "grid-cols-4 lg:tall:grid-cols-2" : "grid-cols-3"}`}>
++      <div className="grid grid-cols-3 gap-1">
+@@ -101,0 +106,5 @@ export function Members({ id }: { id: number }) {
++      <div className="flex items-center gap-2 rounded-2xl bg-panel p-2">
++        <div className="h-16 w-14 shrink-0"><Face d={{ id: i.id, look: i.look, fit: { ...i.fit, acc: i.fit.acc === GLASSES ? 0 : i.fit.acc } }} className="h-full w-full" /></div>
++        <p className="min-w-0 flex-1 text-xs leading-tight"><b>Everyday clothes:</b> {SENSE[sense(i.fit)].toLowerCase()}. <span className="text-muted">Fans see these too.</span></p>
++        {sense(i.fit) < 2 ? <Btn kind="line" off={s.cash < REDRESS} onClick={() => act((d) => redress(d, crew(d, [i.id])[0]!))}>New clothes, {won(REDRESS)}</Btn> : null}
++      </div>
+--- a/src/ui/Make.tsx
++++ b/src/ui/Make.tsx
+@@ -2 +2 @@ import { useEffect, useRef, useState } from "react";
+-import { ACCS, BOTTOMS, COATS, type Fit, onStage, PATS, SHOES, SKIRTS, TOPS } from "../art/look.ts";
++import { ACCS, GLASSES, BOTTOMS, COATS, type Fit, onStage, PATS, SHOES, SKIRTS, TOPS } from "../art/look.ts";
+@@ -83,2 +83,2 @@ export function StyleRoom({ id, who: first }: { id: number; who?: number }) {
+-  // Skirts are not on the boys' rail
+-  const on = (k: number) => { let v = step(f[key] as number, k, list.length); while (i.man && cat === 4 && SKIRTS.includes(v)) v = step(v, k, list.length); return v; };
++  // Skirts are not on the boys' rail, and nobody wears glasses on stage
++  const on = (k: number) => { let v = step(f[key] as number, k, list.length); while ((i.man && cat === 4 && SKIRTS.includes(v)) || (cat === 6 && v === GLASSES)) v = step(v, k, list.length); return v; };
