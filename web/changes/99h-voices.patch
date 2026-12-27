@@ -1,0 +1,180 @@
+--- a/src/game/speech.ts
++++ b/src/game/speech.ts
+@@ -1,3 +1,2 @@
+ // Which voice each person speaks with, and everything they can say, so the build can record it.
+-import { TUNES } from "../audio/sing.ts";
+ import { QUESTIONS } from "./ask.ts";
+@@ -8,2 +7,3 @@ import { intro } from "./past.ts";
+ import { CLOSE, mine, OPEN, PRESS, SHY } from "./press.ts";
++import { SOLOS } from "./solos.ts";
+ import { PUZZLED, THANKS } from "./practice.ts";
+@@ -14,6 +14,19 @@ export const tag = (t: string) => num(t).toString(36);
+ type Who = Pick<Idol, "n" | "real" | "man" | "from"> & { /** A reporter, by number. */ v?: number };
+-/** Seven girls' voices, then seven boys' voices: two for Korea, then Japan, China, Thailand, raised in America and raised in Australia. */
+-export const voiceOf = (i: Who) => i.v ?? (i.man ? 7 : 0) + (i.from === "Japan" ? 2 : i.from === "China" ? 3 : i.from === "Thailand" ? 4 : /Sydney|Melbourne/.test(i.from) ? 6 : /America|Los Angeles|New York/.test(i.from) ? 5 : num(i.real ?? i.n) % 2);
+-/** A little higher or lower than the others with the same voice, and younger people a little higher. */
+-export const pitchOf = (i: Who & { age: number }) => i.v ? 1 : 1 + ((num(`${i.real ?? i.n}.`) % 9) - 4) * 0.011 + (i.age < 15 ? 0.03 : i.age > 16 ? -0.03 : 0);
++/** Where each voice belongs: girls' voices for Korea (four), Japan (two), China, Thailand, America and Australia, then boys' voices the same way. 14 to 16 are the reporters. */
++const GIRLS = { Korea: [0, 1, 17, 18], Japan: [2, 21], China: [3], Thailand: [4], America: [5], Australia: [6] };
++const BOYS = { Korea: [7, 8, 19, 20], Japan: [9, 22], China: [10], Thailand: [11], America: [12], Australia: [13] };
++export const VOICES = 23;
++const boyish = (v: number) => Object.values(BOYS).some((l) => l.includes(v));
++const land = (from: string): keyof typeof GIRLS => (from === "Japan" || from === "China" || from === "Thailand" ? from : /Sydney|Melbourne/.test(from) ? "Australia" : /America|Los Angeles|New York/.test(from) ? "America" : "Korea");
++export const voiceOf = (i: Who) => { const l = (i.man ? BOYS : GIRLS)[land(i.from)]; return i.v ?? l[num(i.real ?? i.n) % l.length]!; };
++/** The most childish voices: one of the four Korean ones for girls, and one for boys. */
++export const childish = (i: Who) => [18, 20].includes(voiceOf(i));
++/** What makes someone sound like themselves, talking and singing: how high and quick they are, and where their voice is bright or soft (in Hz and dB). */
++export function print(i: Who & { age: number }) {
++  const h = num(`${i.real ?? i.n}.`);
++  const rate = 1 + ((h % 9) - 4) * 0.013 + (childish(i) ? 0.02 : 0) + (i.age < 15 ? 0.015 : i.age > 16 ? -0.02 : 0);
++  return { rate, at: [950, 1300, 1800, 2500, 3300][(h >>> 5) % 5]!, mid: [-6, -3, 0, 3.5, 6][(h >>> 9) % 5]!, high: [-5, -2, 1, 4][(h >>> 13) % 4]! };
++}
++/** How fast someone's recordings play. */
++export const pitchOf = (i: Who & { age: number }) => (i.v ? 1 : print(i).rate);
+ const called = (i: Who) => NAMED[num(i.real ?? i.n) % NAMED.length]!.replace("{n}", i.n);
+@@ -32,3 +45,3 @@ function book(v: number) {
+   const add = (k: string, t: string) => { if (t) (books[k] ??= new Set()).add(t); };
+-  if (v > 13) {
++  if (v > 13 && v < 17) {
+     PRESS.forEach((p, q) => { if (asks(q) === v - 14) add("press", p.q); });
+@@ -38,4 +51,4 @@ function book(v: number) {
+   for (const t of [...mine(SHY, v), ...OPEN, ...CLOSE]) add("press", t);
+-  const man = v > 6;
+-  const homes = [...new Set(NAMES.filter((p) => !!p.man === man && (voiceOf({ n: p.n, man, from: p.from }) === v || (v % 7 < 2 && p.from === "Korea"))).map((p) => p.from))];
++  const man = boyish(v);
++  const homes = [...new Set(NAMES.filter((p) => !!p.man === man && (man ? BOYS : GIRLS)[land(p.from)].includes(v)).map((p) => p.from))];
+   let r = 1;
+@@ -51,3 +64,4 @@ function book(v: number) {
+   for (const b of AGED) for (let a = 13; a < 20; a++) add("age", b.replace("{a}", String(a)));
+-  for (const t of [YES, ...TUNES.map((q) => THIS(q.t))]) add("age", t);
++  add("age", YES);
++  for (const q of SOLOS) add("songs", THIS(q.t));
+   for (const t of [...PUZZLED, ...Object.values(THANKS), "Thank you! Something still felt off to me, though. Did you see it too?", "Thank you! That was the first time it felt easy.", "Yes! I think I've got it now.", "That means a lot. Let's do it like that on stage.", "I'd like to sit out the rest of today, if that's okay.", "I'm ready. Let's go!"]) add("room", t);
+@@ -58,3 +72,3 @@ export function spoken() {
+   const names = NAMES.map((p) => { const w = { n: p.n, man: !!p.man, from: p.from }; return { v: voiceOf(w), t: called(w), n: p.n, h: p.h, from: p.from }; });
+-  return { books: Array.from({ length: 17 }, (_, v) => book(v)), names };
++  return { books: Array.from({ length: VOICES }, (_, v) => book(v)), names };
+ }
+--- a/src/ui/Concept.tsx
++++ b/src/ui/Concept.tsx
+@@ -73,3 +73,3 @@ export function ConceptRoom({ id, start = 0 }: { id: number; start?: number }) {
+           <div className="grid grid-cols-4 gap-1">{CONCEPTS.map((q, i) => <Btn key={q.n} on={i === c} onClick={() => { setC(i); setCols(0); }} className="flex-col gap-0.5! px-0.5! text-[0.6875rem]!"><Swatch cols={q.cols[0]!} />{q.n}</Btn>)}</div>
+-          <p className="px-1 text-xs leading-tight text-muted">{!out && !g.era.ask ? `“${g.era.song.title}” is ${GENRES[g.era.song.genre]!.n}. ${k.genres.includes(g.era.song.genre) ? "This concept suits it. " : `This concept suits ${k.genres.map((q) => GENRES[q]!.n).join(" and ")} better. `}` : `Suits ${k.genres.map((q) => GENRES[q]!.n).join(", ")}. `}{k.genres.includes(s.trend) ? "One is in fashion now. " : ""}{out ? "A new song, dance and looks to shape." : same ? "" : "New clothes for everyone. Your song and dance stay."}</p>
++          <p className="px-1 text-xs leading-tight text-muted">{!out && !g.era.ask ? `“${g.era.song.title}” has a ${GENRES[g.era.song.genre]!.n.toLowerCase()} style. ${k.genres.includes(g.era.song.genre) ? "This concept suits it. " : `This concept suits ${k.genres.map((q) => GENRES[q]!.n).join(" and ")} better. `}` : `Suits ${k.genres.map((q) => GENRES[q]!.n).join(", ")}. `}{k.genres.includes(s.trend) ? "One is in fashion now. " : ""}{out ? "A new song, dance and looks to shape." : same ? "" : "New clothes for everyone. Your song and dance stay."}</p>
+           <Btn kind="main" onClick={choose}>{same ? "Talk to the stylist" : out ? `Begin the ${k.n} era` : `Change to ${k.n}`}</Btn>
+--- a/scripts/voices.mjs
++++ b/scripts/voices.mjs
+@@ -1,2 +1,3 @@
+-// Makes the sung lines of the producers' songs while the game is being built, one sound file for each song and voice.
++// Makes everything that is sung while the game is being built, one sound file for each song and voice:
++// what trainees sing on their own (c), what teams sing in the survival show (t) and the producers' songs (p).
+ // What the live game already has is taken from there, so only new or changed songs are sung again.
+@@ -11,3 +12,3 @@ const MODEL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-model
+ const LIVE = process.env.VOICE_LIVE ?? "https://kpop-world.freegamestore.online/voice/";
+-const MINUTES = Number(process.env.VOICE_MINUTES ?? 32);
++const MINUTES = Number(process.env.VOICE_MINUTES ?? 75);
+ const VERSION = "1";
+@@ -23,2 +24,12 @@ const VOICES = [
+ ];
++// The people themselves sing with the voice they talk with. Lighter and airier than talking, and the childish ones more so.
++const KIDS = [18, 20];
++const BOYS = [7, 8, 9, 10, 11, 12, 13, 19, 20, 22];
++const people = (speakers) => speakers.flatMap((s, v) => {
++  if (v > 13 && v < 17) return [];
++  const boy = BOYS.includes(v);
++  // The Australian speaker crackles on high notes, so this one sings with a clearer pair
++  const mix = boy ? s.mix : v === 6 ? [[23, 0.5], [7, 0.5]] : [...s.mix.map(([k, w]) => [k, Math.round(w * 85) / 100]), [6, 0.15]];
++  return [{ v, mix, young: KIDS.includes(v) ? 122 : boy ? 114 : 116, low: boy ? -5 : 0 }];
++});
+ const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+@@ -28,9 +39,15 @@ const ok = (f) => existsSync(f) && statSync(f).size > 8000;
+ async function main() {
+-  const text = readFileSync(here("../src/game/tracks.ts"), "utf8");
+-  const tracks = JSON.parse(text.slice(text.indexOf("= [") + 2, text.indexOf("\n]") + 2));
++  const list = (f) => { const t = readFileSync(here(`../src/game/${f}.ts`), "utf8"); return JSON.parse(t.slice(t.indexOf("= [") + 2, t.indexOf("\n]") + 2)); };
++  const cast = people(JSON.parse(readFileSync(here("speakers.json"), "utf8")));
+   mkdirSync(out, { recursive: true });
+-  const want = tracks.flatMap((t, k) => VOICES.map((v, i) => {
+-    const job = { key: t.k + v.low, bpm: BPM[t.g], lines: t.l, mix: v.mix, young: v.young };
+-    return { ...job, name: `${k}-${i}-${createHash("sha256").update(VERSION + JSON.stringify(job)).digest("hex").slice(0, 10)}.mp3` };
+-  }));
++  const named = (id, job) => ({ ...job, name: `${id}-${createHash("sha256").update(VERSION + JSON.stringify(job)).digest("hex").slice(0, 10)}.mp3` });
++  const job = (s, v, bpm) => ({ key: s.k + v.low, bpm, lines: s.l.map(([w, n]) => [w.replaceAll(",", ""), n]), mix: v.mix, young: v.young });
++  // Auditions first, so that a build that runs out of time leaves the least important songs for the next one
++  const want = [
++    ...list("solos").flatMap((s, k) => cast.map((v) => named(`c${k}-${v.v}`, job(s, v, s.bpm)))),
++    ...list("stages").flatMap((s, k) => cast.map((v) => named(`t${k}-${v.v}`, job(s, v, BPM[s.g])))),
++    // The producers' songs, by everyone who can end up in a group (p), and by the demo singers
++    ...list("tracks").flatMap((s, k) => cast.map((v) => named(`p${k}-${v.v}`, job(s, v, BPM[s.g])))),
++    ...list("tracks").flatMap((s, k) => VOICES.map((v, i) => named(`${k}-${i}`, job(s, v, BPM[s.g])))),
++  ];
+   const only = process.env.VOICE_ONLY?.split(",");
+--- a/scripts/voices.py
++++ b/scripts/voices.py
+@@ -95,3 +95,3 @@ def split(ph):
+ 
+-def line(words, notes, beat, style):
++def line(words, notes, beat, style, seed=0):
+     """notes: [midi or None, beats], one for each syllable. Gives the sound and how long it runs before the first beat."""
+@@ -144,3 +144,4 @@ def line(words, notes, beat, style):
+         dur[j + 1] = cons[j]
+-    dur[0] = max(1, 8 - sum(cons[:vi[0]]))
++    # A line can start with a rest
++    dur[0] = max(1, 8 - sum(cons[:vi[0]])) + x(on[0]) - x(0)
+     dur[n] = max(dur[n], 2)
+@@ -165,11 +166,19 @@ def line(words, notes, beat, style):
+     voiced[pos[n]:] = False
+-    # Glide between notes, a little scoop into each, and vibrato once a note is held
+-    ker = np.hanning(11); ker /= ker.sum()
+-    g = np.convolve(np.pad(note, 5, mode='edge'), ker, 'valid')
++    # Glide between notes and lean into each one from just below. Long notes stay straight, the way young pop singers hold them
++    ker = np.hanning(9); ker /= ker.sum()
++    g = np.convolve(np.pad(note, 4, mode='edge'), ker, 'valid')
++    r = np.random.default_rng(seed)
+     for i in range(k):
+         q0, long = starts[i], starts[i + 1] - starts[i]
+-        g[q0:q0 + min(7, long)] -= np.linspace(.35, 0, 7)[:min(7, long)]
+-        if long > 28:
+-            tt = np.arange(long - 20)
+-            g[q0 + 20:starts[i + 1]] += .25 * np.minimum(1, tt / 20) * np.sin(2 * np.pi * 5.6 * tt * .0125)
++        dip = r.uniform(.15, .5)
++        g[q0:q0 + min(7, long)] -= np.linspace(dip, 0, 7)[:min(7, long)]
++        if long > 44:
++            tt = np.arange(long - 36)
++            g[q0 + 36:starts[i + 1]] += .07 * np.minimum(1, tt / 20) * np.sin(2 * np.pi * 5.2 * tt * .0125)
++        # The last note of a line lets go a little
++        if i == k - 1 and long > 12:
++            g[starts[i + 1] - 10:] -= np.linspace(0, .5, len(g) - starts[i + 1] + 10)
++    # Nobody holds a note perfectly still
++    knots = np.arange(0, size + 12, 12)
++    g += np.interp(np.arange(size), knots, r.normal(0, .07, len(knots)))
+     f0 = 440 * 2 ** ((g - 69) / 12) * voiced
+@@ -185,3 +194,3 @@ def song(job):
+         tune = [(None if p[0] == 'r' else int(p[0]) + job['key'] - 12 * np.log2(up), int(p[1]) / 4) for p in (q.split('/') for q in notes.split())]
+-        y, lead = line(words.split(), tune, beat * up, style)
++        y, lead = line(words.split(), tune, beat * up, style, i + 7)
+         # Sung lower and slower, then played a little faster: that is what makes the voice sound young
+--- a/scripts/speakers.json
++++ b/scripts/speakers.json
+@@ -17,3 +17,9 @@
+   {"mix": [[16, 0.7], [24, 0.3]], "young": 100, "speed": 100, "pitch": 125},
+-  {"mix": [[7, 0.6], [0, 0.4]], "young": 100, "speed": 100, "pitch": 190}
++  {"mix": [[7, 0.6], [0, 0.4]], "young": 100, "speed": 100, "pitch": 190},
++  {"mix": [[37, 0.5], [7, 0.5]], "young": 114, "speed": 97, "pitch": 262},
++  {"mix": [[37, 0.4], [46, 0.6]], "young": 120, "speed": 95, "pitch": 292},
++  {"mix": [[51, 0.5], [12, 0.5]], "young": 112, "speed": 97, "pitch": 212},
++  {"mix": [[51, 0.6], [49, 0.4]], "young": 122, "speed": 95, "pitch": 250},
++  {"mix": [[39, 0.6], [9, 0.4]], "young": 116, "speed": 96, "pitch": 268},
++  {"mix": [[41, 0.5], [51, 0.3], [14, 0.2]], "young": 112, "speed": 96, "pitch": 215}
+ ]
+--- a/scripts/speech.mjs
++++ b/scripts/speech.mjs
+@@ -1,2 +1,2 @@
+-// Records what trainees say while the game is being built: 14 voices, one sound file for each of them and each subject.
++// Records what trainees say while the game is being built: 20 voices, one sound file for each of them and each subject.
+ // What the live game already has is taken from there. It never stops a build: a line without a recording is only shown as text.
+@@ -23,3 +23,3 @@
+   // The start of every audition first, for all voices, so a build that runs out of time leaves the least important lines for the next one
+-  const order = ["name", "age", "intro", ...[...new Set(books.flatMap((b) => Object.keys(b)))].filter((k) => k !== "age" && k !== "intro" && k !== "room"), "room"];
++  const order = ["name", "age", "intro", ...[...new Set(books.flatMap((b) => Object.keys(b)))].filter((k) => !["age", "intro", "room"].includes(k)), "room"];
+   const want = order.flatMap((k) => VOICES.flatMap((voice, v) => {
