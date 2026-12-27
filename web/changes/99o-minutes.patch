@@ -1,0 +1,7 @@
+--- a/scripts/voices.mjs
++++ b/scripts/voices.mjs
+@@ -12,3 +12,3 @@
+ const LIVE = process.env.VOICE_LIVE ?? "https://kpop-world.freegamestore.online/voice/";
+-const MINUTES = Number(process.env.VOICE_MINUTES ?? 115);
++const MINUTES = Number(process.env.VOICE_MINUTES ?? 4);
+ const VERSION = "1";

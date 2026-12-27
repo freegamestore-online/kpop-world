@@ -1,0 +1,866 @@
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -4,3 +4,3 @@ import { budgie } from "./art/budgie.ts";
+ import { hall } from "./art/hall.ts";
+-import { stop } from "./audio/synth.ts";
++import { mute, stop } from "./audio/synth.ts";
+ import { COMPANIES } from "./game/data.ts";
+@@ -10,3 +10,3 @@ import { Page } from "./ui/pages.tsx";
+ import { Charts, Groups, Home, Trainees } from "./ui/Studio.tsx";
+-import { Art, Btn, Ctx, Field, forget, type Game, GroupPick, Place, room, Screen } from "./ui/kit.tsx";
++import { Art, asked, Btn, Ctx, Field, forget, type Game, GroupPick, Place, room, Screen } from "./ui/kit.tsx";
+ import { back, clear, go, Nav, type Nav as Open, placeOf, press, still } from "./ui/nav.tsx";
+@@ -107,2 +107,3 @@ function Desk({ s, setS }: { s: State; setS: (s: State | null) => void }) {
+   const { muted } = useSound();
++  useEffect(() => mute(muted), [muted]);
+   // An audition that was still going opens again
+@@ -149,3 +150,3 @@ function Desk({ s, setS }: { s: State; setS: (s: State | null) => void }) {
+   }, [alive]);
+-  useEffect(() => () => forget(() => false), []);
++  useEffect(() => () => { forget(() => false); asked.clear(); }, []);
+   if (s.over) return (
+--- a/src/art/booth.ts
++++ b/src/art/booth.ts
+@@ -10,3 +10,3 @@ import { type Dancer, METRE } from "./stage.ts";
+ /** What people wear to record: their own comfy clothes, no glasses, and big headphones for whoever sings. */
+-export const booked = (d: Dancer, phones: boolean): Dancer => ({ ...d, fit: { ...cosy(d.id, d.fit, true), ...(phones ? { acc: 3 } : {}) } });
++export const booked = (d: Dancer, phones: boolean): Dancer => ({ ...d, fit: { ...cosy(d.id, d.fit), ...(phones ? { acc: 3 } : {}) } });
+ export type Booth = {
+@@ -149,4 +149,8 @@ export function studio(x: C2, w: number, h: number, dpr: number, t: number, beat
+   const face = (id: number, i: number): Figure["mood"] => (sings(id) ? (b % 1 < 0.7 ? "sing" : "calm") : (t + 0.3 + i * 1.37) % 3.7 < 0.1 ? "blink" : "smile");
+-  behind.forEach((d, i) => list.push({ d, x: w / 2 + (i - (behind.length - 1) / 2) * Math.min(420 * s, (ww * 0.9) / behind.length), y: base - 95 * s, s: METRE * s * 0.9, pose: idle(t, i + 1), mood: face(d.id, i) }));
+-  const spots = front.map((d, i) => ({ d, x: w / 2 - 34 * s + (i - (front.length - 1) / 2) * Math.min(420 * s, (ww * 0.94) / front.length) }));
++  // Those who wait stand in the gaps between the microphones
++  const apart = Math.min(420 * s, (ww * 0.94) / front.length);
++  const step = behind.length > front.length + 1 ? (ww - 160 * s) / (behind.length - 1) : apart;
++  const shift = (behind.length + front.length) % 2 ? 0 : 0.5;
++  behind.forEach((d, i) => list.push({ d, x: Math.min(l + ww - 85 * s, Math.max(l + 85 * s, w / 2 - 34 * s + (i - (behind.length - 1) / 2 + shift) * step)), y: base - 95 * s, s: METRE * s * 0.9, pose: idle(t, i + 1), mood: face(d.id, i) }));
++  const spots = front.map((d, i) => ({ d, x: w / 2 - 34 * s + (i - (front.length - 1) / 2) * apart }));
+   for (const [i, p] of spots.entries()) {
+--- a/src/art/cast.ts
++++ b/src/art/cast.ts
+@@ -31,3 +31,8 @@ function begin(): Stage3 {
+     // A phone may take the 3D picture away in the background; start afresh when it does
+-    canvas.addEventListener("webglcontextlost", () => { state = "new"; got = 0; stage = undefined; void load(); });
++    canvas.addEventListener("webglcontextlost", () => { state = "new"; got = 0; stage = undefined;
++      // Taken away in the background: wait until the game is on the screen again, or the new one fails as well
++      const again = () => { if (document.hidden) return; document.removeEventListener("visibilitychange", again); void load(); };
++      document.addEventListener("visibilitychange", again);
++      again();
++    });
+     if (gl) return new Stage3(gl);
+@@ -40,2 +45,3 @@ function begin(): Stage3 {
+ }
++let tries = 0;
+ async function load() {
+@@ -43,4 +49,5 @@ async function load() {
+   state = "loading";
++  const s = begin();
++  const mine = canvas;
+   try {
+-    const s = begin();
+     const file = async (n: string) => {
+@@ -68,3 +75,5 @@ async function load() {
+     ]);
++    if (canvas !== mine) return;
+     stage = s;
++    tries = 0;
+     state = "ready";
+@@ -72,3 +81,6 @@ async function load() {
+     (globalThis as { DEBUG?: (e: unknown) => void }).DEBUG?.(e);
++    if (canvas !== mine) return;
+     state = "failed";
++    // A lost connection: try again a few times
++    if (tries++ < 5) setTimeout(() => { state = "new"; got = 0; void load(); }, 2000 * tries);
+   }
+@@ -78,3 +90,4 @@ async function load() {
+ /** The last moving picture painted without a graphics chip, shown again until there is time for the next. */
+-const film = { key: "", next: 0, w: 1, h: 1, c: undefined as HTMLCanvasElement | undefined };
++type Film = { next: number; w: number; h: number; x: number; y: number; s: number; c: HTMLCanvasElement };
++const films = new Map<string, Film>();
+ /** Paint people straight into a picture that is w by h points. */
+@@ -84,6 +97,15 @@ export function people(x: C2, w: number, h: number, dpr: number, list: Figure[],
+   const key = live ? `${list.map((f) => f.d.id).join()} ${w} ${h}` : "";
+-  if (live && film.c && key === film.key && performance.now() < film.next) return void x.drawImage(film.c, 0, 0, film.w, film.h, 0, 0, w, h);
++  const film = films.get(key);
++  // Seen from another place, a group's last picture would stand in the wrong spot
++  const jump = !!film && list.length > 1 && (Math.abs(list[0]!.s / film.s - 1) > 0.06 || Math.abs(list[0]!.y - film.y) > h * 0.025);
++  if (live && film && !jump && performance.now() < film.next) {
++    // One person alone moves with their place, so they never leave their shadow behind
++    const f = list[0]!;
++    const r = list.length === 1 ? f.s / film.s : 1;
++    return void x.drawImage(film.c, 0, 0, film.w, film.h, list.length === 1 ? f.x - film.x * r : 0, list.length === 1 ? f.y - film.y * r : 0, w * r, h * r);
++  }
+   // Without a graphics chip, moving pictures are painted a little coarser to keep up
+   if (soft) dpr = live ? Math.min(dpr, 1) : Math.min(2, dpr * 1.5);
+-  const to = live ? (film.c ??= document.createElement("canvas")) : canvas;
++  if (live && !film && films.size > 3) films.delete(films.keys().next().value!);
++  const to = live ? (film?.c ?? document.createElement("canvas")) : canvas;
+   const [pw, ph] = [Math.max(1, Math.min(2048, Math.round(w * dpr))), Math.max(1, Math.min(2048, Math.round(h * dpr)))];
+@@ -106,3 +128,3 @@ export function people(x: C2, w: number, h: number, dpr: number, list: Figure[],
+     const end = performance.now();
+-    Object.assign(film, { key, w: pw, h: ph, next: end + (end - began) * (list.length > 2 ? 3 : 1) });
++    films.set(key, { c: to, w: pw, h: ph, x: list[0]!.x, y: list[0]!.y, s: list[0]!.s, next: end + (end - began) * (list.length > 2 ? 3 : 1) });
+   }
+--- a/src/art/clip.ts
++++ b/src/art/clip.ts
+@@ -112,3 +112,3 @@ export function film(x: C2, w: number, h: number, dpr: number, t: number, beat:
+       puff(x, px, py, 84 * z, 17 * z, "#3a2262", 0.42);
+-      list.push({ d: o.cast[i]!, x: px, y: py, s: METRE * z, pose: d.pose, sure: beat >= 0, mood: d.sings ? (beat % 1 < 0.7 ? "sing" : "calm") : (t + 0.3 + i * 1.37) % 3.7 < 0.1 ? "blink" : beat % 16 > 14 ? "joy" : "smile" });
++      list.push({ d: o.cast[i]!, x: px, y: py, s: METRE * z, pose: d.pose, sure: beat > 0.5, mood: d.sings ? (beat % 1 < 0.7 ? "sing" : "calm") : (t + 0.3 + i * 1.37) % 3.7 < 0.1 ? "blink" : beat % 16 > 14 ? "joy" : "smile" });
+     });
+--- a/src/art/gl.ts
++++ b/src/art/gl.ts
+@@ -20,3 +20,3 @@ vec3 at(vec3 v,float o){vec4 q=vec4(v,o);vec3 r=vec3(0.);
+ #else
+-uniform vec4 B[6]; uniform vec4 S; uniform vec4 G;
++uniform vec4 B[6]; uniform vec4 S; uniform vec4 G; uniform vec3 H;
+ #endif
+@@ -33,2 +33,4 @@ void main(){
+  q.xz+=vec2(sin(l*G.y+q.z*9.),cos(l*G.y+q.x*9.))*G.x*smoothstep(0.,.12,l);
++ // Under a hat, hair stays inside it: H is where the hat starts, how wide it is, and how tall
++ if(H.y>0.){float k=smoothstep(H.x-.03,H.x+.004,q.y),u=clamp((q.y-H.x)/H.z,0.,1.); float r=length(q.xz)+1e-5; q.xz*=mix(1.,min(1.,H.y*sqrt(max(0.,1.-u*u*.75))/r),k); q.y=min(q.y,H.x+H.z);}
+  R=q; q+=m*(fat+ink); vec4 v=vec4(q,1.);
+--- a/src/art/hall.ts
++++ b/src/art/hall.ts
+@@ -133,3 +133,3 @@ export function hall(x: C2, w: number, h: number, dpr: number, t: number, o: { n
+   }
+-  if (castReady()) people(x, w, h, dpr, list, t);
++  if (castReady()) for (const f of list) people(x, w, h, dpr, [f], t);
+   else if (o.now) waiting(x, w, h);
+--- a/src/art/people.ts
++++ b/src/art/people.ts
+@@ -272,3 +272,3 @@ function pieces(s: Stage3, sex: string) {
+   make("phones", (o) => {
+-    tube(o, (u) => [Math.cos(u * Math.PI) * 0.122 * wide, 0.075 + Math.sin(u * Math.PI) * 0.148, -0.012], () => [0.011, 0.006], 30, 8, [0, 0, 1]);
++    tube(o, (u) => { const c = Math.cos(u * Math.PI); return [Math.sign(c) * Math.abs(c) ** 0.7 * 0.126 * wide, 0.075 + Math.sin(u * Math.PI) ** 0.7 * (sex === "boy" ? 0.168 : 0.158), -0.012]; }, () => [0.011, 0.006], 30, 8, [0, 0, 1]);
+     for (const k of [-1, 1]) lathe(o, [[0.0005, 0.026], [0.03, 0.024], [0.037, 0.014], [0.036, 0.0], [0.026, -0.006], [0.0005, -0.006]], [k * 0.112 * wide, 0.058, -0.008], 1.12, 24, Z(-k * Math.PI / 2));
+@@ -322,2 +322,7 @@ function plain(q: Pose): Pose {
+ }
++/** Over a skirt, hanging arms stay outside the cloth. */
++function beside(q: Pose): Pose {
++  const out = (v: number, to: number, fore: number) => v + Math.max(0, to - v) * Math.max(0, Math.min(1, (fore + 20) / 20)) * (1 - Math.min(1, q.arms));
++  return { ...q, la: out(q.la, 21, q.lf), ra: out(q.ra, 21, q.rf), lf: out(q.lf, 18, q.lf), rf: out(q.rf, 18, q.rf) };
++}
+ function one(s: Stage3, w: number, h: number, f: Figure, t: number, z: number, room: number, ink: boolean) {
+@@ -331,3 +336,3 @@ function one(s: Stage3, w: number, h: number, f: Figure, t: number, z: number, r
+   const lift = girl && high ? b.lift : 0;
+-  const k = solve(b, girl ? f.pose : plain(f.pose), lift);
++  const k = solve(b, !girl ? plain(f.pose) : [2, 3, 9].includes(fit.bottom) ? beside(f.pose) : f.pose, lift);
+   const px = f.s * look.tall * (girl ? 1 : 0.985);
+@@ -336,3 +341,4 @@ function one(s: Stage3, w: number, h: number, f: Figure, t: number, z: number, r
+   if (!f.still) {
+-    const was = sways.get(id) ?? { x: k.at[0], t, v: 0, s: 0 };
++    const old = sways.get(id);
++    const was = old && t >= old.t && t - old.t < 1 ? old : { x: k.at[0], t, v: 0, s: 0 };
+     const dt = Math.max(0.001, Math.min(0.1, t - was.t));
+@@ -510,3 +516,3 @@ function one(s: Stage3, w: number, h: number, f: Figure, t: number, z: number, r
+   s.bones(mat);
+-  const calm = () => { s.set("S", 0, 0, 0, 0); s.set("G", 0, 0, -9, 1); };
++  const calm = () => { s.set("S", 0, 0, 0, 0); s.set("G", 0, 0, -9, 1); s.set("H", 0, 0, 0); };
+   calm();
+@@ -549,2 +555,5 @@ function one(s: Stage3, w: number, h: number, f: Figure, t: number, z: number, r
+     s.set("S", sway, 0, Math.abs(sway) * 0.3, 0.92);
++    // Hair is pressed flat inside a beret, a cap or a bucket hat
++    const inside = { 1: [0.187, 0.108, 0.022], 2: [0.135, 0.108, 0.075], 8: [0.145, 0.106, 0.066] }[fit.acc];
++    if (inside) s.set("H", ...inside);
+     if (st.scalp) { s.set("fat", -0.001); s.draw(b, "scalp", null, "hair"); s.set("fat", 0); }
+--- a/src/art/practice.ts
++++ b/src/art/practice.ts
+@@ -350,3 +350,3 @@ export function practice(x: C2, w: number, h: number, dpr: number, t: number, e:
+   const hits: Hit[] = list.map((v) => {
+-    const tall = v.fig.s * 1.72 * (v.b.low ? 0.78 : 1);
++    const tall = v.fig.s * (v.b.d.look.man ? 1.87 : 1.72) * v.b.d.look.tall * (v.b.low ? 0.78 : 1);
+     return { id: v.b.d.id, x: v.px, y: v.py - tall / 2, w: v.fig.s * 0.6, h: tall, far: v.far };
+--- a/src/art/soft.ts
++++ b/src/art/soft.ts
+@@ -135,3 +135,3 @@ export class Soft {
+     const g = (n: string) => u[n] ?? NONE;
+-    const [V, D, B, bulk, len, S, G, swing] = [g("V"), g("D"), g("B"), g("bulk"), g("len"), g("S"), g("G"), g("swing")];
++    const [V, D, B, bulk, len, S, G, swing, H] = [g("V"), g("D"), g("B"), g("bulk"), g("len"), g("S"), g("G"), g("swing"), g("H")];
+     const fat = g("fat")[0]!;
+@@ -172,2 +172,8 @@ export class Soft {
+         qx += sin(l * G[1]! + zz * 9) * wave;
++        if (H[1]) {
++          const k = smooth(H[0]! - 0.03, H[0]! + 0.004, qy);
++          const v = max(0, min(1, (qy - H[0]!) / H[2]!));
++          const fit = 1 + (min(1, (H[1]! * Math.sqrt(1 - v * v * 0.75)) / (Math.hypot(qx, qz) + 1e-5)) - 1) * k;
++          qx *= fit; qz *= fit; qy = min(qy, H[0]! + H[2]!);
++        }
+         out[o + 3] = qx; out[o + 4] = qy; out[o + 5] = qz;
+@@ -311,2 +317,8 @@ export class Soft {
+         }
++        if (Z[0] === 13 && Z[3]! > 0.5) {
++          const [e, f] = [fract(v[6]! * 0.5 + 0.1), fract(v[7]! * 3.2 + 0.2)];
++          if (Z[3]! < 1.5) { mix(b, C2, (e > 0.5 ? 0.42 : 0) + (f > 0.55 ? 0.42 : 0)); if (abs(e - 0.25) < 0.045 || abs(f - 0.28) < 0.045) mix(b, C3, 0.75); }
++          else if (Z[3]! < 2.5) { if (abs(v[7]! - 0.84) < 0.022 || abs(v[7]! - 0.93) < 0.014) mix(b, C2, 1); }
++          else if (v[7]! > 0.52) mix(b, [1, 1, 1], 0.4);
++        }
+         if (Z[0]! > 0.5 && Z[0]! < 14.5) {
+--- a/src/art/stage.ts
++++ b/src/art/stage.ts
+@@ -44,3 +44,3 @@ export function lineup(x: C2, cast: Dancer[], w: number, h: number, dpr: number,
+   const far = Math.max(...pos.map((p) => Math.abs(p[0])));
+-  const wide = far ? Math.max(1, Math.min(1.6, (w / 2 / s - 100) / far)) : 1;
++  const wide = far ? Math.max(1, Math.min(1.6, (w / 2 / s - 128) / far)) : 1;
+   const base = h * foot - Math.max(0, h * foot - top - (740 + deep * 0.62) * s) * 0.45;
+@@ -186,3 +186,3 @@ export function perform(x: C2, o: Show, w: number, h: number, dpr: number, t: nu
+     const blink = (t + 0.3 + i * 1.37) % 3.7 < 0.1;
+-    return { d: o.cast[i]!, x: w / 2 + (px - cx) * zoom, y: foot + (py - cy) * zoom, s: METRE * z * zoom, pose: d.pose, sure: beat >= 0 && !o.skill, mood: d.oops ? "sad" : d.sings ? (beat % 1 < 0.7 ? "sing" : "calm") : blink ? "blink" : beat % 16 > 14 ? "joy" : "smile" };
++    return { d: o.cast[i]!, x: w / 2 + (px - cx) * zoom, y: foot + (py - cy) * zoom, s: METRE * z * zoom, pose: d.pose, sure: beat > 0.5 && !o.skill, mood: d.oops ? "sad" : d.sings ? (beat % 1 < 0.7 ? "sing" : "calm") : blink ? "blink" : beat % 16 > 14 ? "joy" : "smile" };
+   });
+--- a/src/art/troupe.ts
++++ b/src/art/troupe.ts
+@@ -246,3 +246,3 @@ export function troupe(p: Plan, ids: number[], moves: number[], beat: number, t:
+     });
+-    for (const w of all) { w.x += w.vx * dt; w.z += w.vz * dt; }
++    for (const w of all) { w.x = Math.max(-p.half - 40, Math.min(p.half + 40, w.x + w.vx * dt)); w.z += w.vz * dt; }
+   }
+--- a/src/audio/speech.ts
++++ b/src/audio/speech.ts
+@@ -1,2 +1,3 @@
+ import type { Idol } from "../game/core.ts";
++import { master } from "./synth.ts";
+ import { pitchOf, print, tag, voiceOf } from "../game/speech.ts";
+@@ -71,3 +72,3 @@ export async function speak(c: AudioContext | undefined, i: Who, lines: string[]
+   out.gain.value = 1.5;
+-  out.connect(c.destination);
++  out.connect(master);
+   let into: AudioNode = out;
+--- a/src/audio/synth.ts
++++ b/src/audio/synth.ts
+@@ -40,2 +40,8 @@ export let bus: GainNode;
+ let hiss: AudioBuffer;
++let press: DynamicsCompressorNode;
++let quiet = false;
++/** Everything you hear goes through here. */
++export let master: GainNode;
++/** The sound button also reaches what is already playing. */
++export function mute(on: boolean) { quiet = on; if (ctx) { master.gain.value = on ? 0 : 1; if (!on) wake(); } }
+ let now: Player | undefined;
+@@ -46,3 +52,5 @@ export function wake(): AudioContext | undefined {
+       ctx = new AudioContext();
+-      const press = ctx.createDynamicsCompressor();
++      press = ctx.createDynamicsCompressor();
++      master = ctx.createGain();
++      master.gain.value = quiet ? 0 : 1;
+       press.threshold.value = -16;
+@@ -51,3 +59,3 @@ export function wake(): AudioContext | undefined {
+       bus.gain.value = 0.55;
+-      bus.connect(press).connect(ctx.destination);
++      bus.connect(press).connect(master).connect(ctx.destination);
+       hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+@@ -56,3 +64,3 @@ export function wake(): AudioContext | undefined {
+     }
+-    if (ctx.state === "suspended") void ctx.resume().catch(() => undefined);
++    if (ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => undefined);
+     return ctx;
+@@ -185,3 +193,5 @@ export function play(song: Song, o: Opt): Player {
+   const step = spb / 4;
+-  const c = o.muted ? undefined : wake();
++  // With sound off it plays silently, so turning the sound on brings the song in where it is
++  mute(o.muted);
++  const c = wake();
+   const t0 = (c?.currentTime ?? 0) + 0.12;
+@@ -354,2 +364,4 @@ export function play(song: Song, o: Opt): Player {
+   if (c && track && !voices && !alone) void tape(c, song.track!, boys).then((v) => { if (now === me) voices = v; });
++  // Once sound has begun, the words wait for it when a call or another app takes it away
++  let ran = false;
+   const me: Player = {
+@@ -357,3 +369,4 @@ export function play(song: Song, o: Opt): Player {
+     beat: () => {
+-      const b = (c && c.state === "running" ? c.currentTime - t0 : performance.now() / 1000 - p0) / spb;
++      ran ||= c?.state === "running";
++      const b = (c && ran ? c.currentTime - t0 : performance.now() / 1000 - p0) / spb;
+       return o.loop && b > 0 ? b % length : b;
+@@ -367,2 +380,8 @@ export function play(song: Song, o: Opt): Player {
+         bus.gain.setTargetAtTime(0, c.currentTime, 0.04);
++        // Notes already planned end with the old bus, so the next sound starts clean
++        const old = bus;
++        setTimeout(() => old.disconnect(), 400);
++        bus = c.createGain();
++        bus.gain.value = 0.55;
++        bus.connect(press);
+       }
+--- a/src/game/board.ts
++++ b/src/game/board.ts
+@@ -84,3 +84,3 @@ export function open(s: State, i: Idea): boolean {
+   const e = g.era;
+-  if (i.k === 0) return !!e.result || !!e.ask || !!g.desk || e.song.track !== i.a;
++  if (i.k === 0) return ![e, ...g.past].flatMap(eraSongs).some((x) => x.track === i.a);
+   if (i.k === 1) return !e.result && !e.ask && !g.desk && e.song.track !== undefined && !isRecorded(e.song);
+@@ -108,2 +108,3 @@ export function brief(s: State, i: Idea): { t: string; d: string } {
+   const g = of(s, i);
++  if (i.g && !g) return { t: "An idea for a group that broke up", d: "It is no longer needed." };
+   const e = g?.era;
+@@ -147,3 +148,3 @@ export function decideOn(s: State, i: Idea, yes: boolean): Idea {
+ function act(s: State, i: Idea, g?: Group): string {
+-  if (i.k === 13 || i.k === 14) { const m = pupils(s); teach(m, i.k === 13 ? 0 : 1, 3); return `${m.length} trainees ${i.k === 13 ? "sing" : "dance"} better now.`; }
++  if (i.k === 13 || i.k === 14) { const m = pupils(s); teach(m, i.k === 13 ? 0 : 1, 3); return `${m.length === 1 ? "1 trainee" : `${m.length} trainees`} ${i.k === 13 ? "sing" : "dance"}${m.length === 1 ? "s" : ""} better now.`; }
+   if (i.k === 15 || !g) { const m = clash(s.trainees); for (const q of m) redress(s, q); return `${m.map((q) => q.n).join(", ")} ${m.length > 1 ? "have" : "has"} new clothes that go together.`; }
+@@ -187,3 +188,3 @@ function act(s: State, i: Idea, g?: Group): string {
+     case 10: launch(g, i.a!); return `${GOODS[i.a!]} of ${g.name} ${i.a === 1 ? "are" : "is"} in the shop.`;
+-    case 11: letter(s, g, letterText(g, m, i.b ? 0 : i.a!, i.b ?? 0), i.b ?? 0); return `${g.fandom} read the letter and wrote back.`;
++    case 11: letter(s, g, letterText(g, present(s, g), i.b ? 0 : i.a!, i.b ?? 0), i.b ?? 0); return `${g.fandom} read the letter and wrote back.`;
+     default: {
+@@ -207,3 +208,3 @@ function think(s: State, r: { r: number }, g: Group, job: Job, old: number[]): (
+       const list = g.desk?.list ?? offer(s, g);
+-      const own = eraSongs(e).map((x) => x.track);
++      const own = [e, ...g.past].flatMap(eraSongs).map((x) => x.track);
+       const a = [...list].filter((k) => !own.includes(k)).sort((x, y) => worth(s, y) + (CONCEPTS[e.concept]!.genres.includes(TRACKS[y]!.g) ? 15 : 0) - worth(s, x) - (CONCEPTS[e.concept]!.genres.includes(TRACKS[x]!.g) ? 15 : 0))[0];
+@@ -219,3 +220,3 @@ function think(s: State, r: { r: number }, g: Group, job: Job, old: number[]): (
+     if (!e.result && !e.ask && other.length && rnd(r) < 0.35 && !old.includes(4)) return idea(4, { a: pick(r, other), b: 0, c: int(r, 1, 99999) });
+-    return idea(3, { a: int(r, 0, TASTES.length - 1), b: int(r, 0, 2), c: int(r, 1, 99999) });
++    return old.includes(3) ? undefined : idea(3, { a: int(r, 0, TASTES.length - 1), b: int(r, 0, 2), c: int(r, 1, 99999) });
+   }
+@@ -271,2 +272,3 @@ export const seeAt = (i: Idea): { k: "song" | "record" | "sing" | "stylist" | "m
+ export function going(s: State, job: Job, g: Group): 0 | 1 | 2 {
++  if (job === 0 && g.era.ask) return 2;
+   const m = crew(s, g.members);
+--- a/src/game/clips.ts
++++ b/src/game/clips.ts
+@@ -4,3 +4,3 @@ import { clamp, type Era, type Group, int, mean, rnd, shuffle, type State } from
+ import { present, TIRED } from "./practice.ts";
+-import { type Talk, talked } from "./press.ts";
++import { pressDue, type Talk, talked } from "./press.ts";
+ import { rank, say } from "./groups.ts";
+@@ -33,6 +33,6 @@ export const TOGETHER = KINDS.flatMap((k, i) => (k.solo || k.k === 3 ? [] : [i])
+ const FANS = ["minttea_07", "starlight.dori", "nightbus22", "haneul_days", "paperplane", "lightstick4u", "moka.bread", "encore_club", "rainyseoul", "tuna.and.rice", "onebeatlate", "blue.umbrella"];
+-const GOOD = ["The chorus has been in my head since breakfast.", "I have watched the turn in the middle ten times.", "Everyone moves differently and it still fits. How?", "My dance class wants to learn this now.", "See you at the show, I have my light stick ready!", "That last pose!", "{song} deserves the top of the chart."];
+-const DANCE = ["The footwork is so clean.", "I tried this and fell over my own feet.", "Those position changes are so smooth."];
++const GOOD = ["The chorus has been in my head since breakfast.", "See you at the show, I have my light stick ready!", "{song} deserves the top of the chart."];
++const DANCE = ["I have watched the turn in the middle ten times.", "My dance class wants to learn this now.", "That last pose!", "The footwork is so clean.", "I tried this and fell over my own feet.", "Those position changes are so smooth."];
+ const SING = ["That high part gave me chills.", "Please put this version on the album.", "So steady, even without the music."];
+-const MEH = ["The song is nice. A bit more practice and it will be great.", "Someone was a little late there, but keep going!", "I like the song more than the dance.", "You will get there, {group}!"];
++const MEH = ["The song is nice. A bit more practice and it will be great.", "Someone was a little late there, but keep going!", "The start was great, and the end needs a bit more.", "You will get there, {group}!"];
+ const HEARD = ["That answer made my whole evening.", "They wait for each other to finish. I love that.", "I have watched the second answer five times.", "You can hear how much they practised.", "I would listen to them talk for an hour."];
+@@ -46,2 +46,3 @@ export function songs(g: Group): { era: Era; soon: boolean }[] {
+   const last = g.past.at(-1);
++  if (g.era.ask && last) return [{ era: last, soon: false }];
+   return [{ era: g.era, soon: !g.era.result }, ...(!g.era.result && last ? [{ era: last, soon: false }] : [])];
+@@ -54,3 +55,3 @@ export const caption = (g: Group, c: Pick<Clip, "kind" | "line" | "song">, name:
+ /** Put a video up. Fans see it at once. `at` is the song's place in `songs`, `own` means a member posted it. */
+-export function post(s: State, g: Group, kind: number, star: number, line: number, at = 0, own = false, talk?: Talk): Clip | undefined {
++export function post(s: State, g: Group, kind: number, star: number, line: number, at = 0, own = false, talk?: Talk, title?: string): Clip | undefined {
+   const it = songs(g)[at];
+@@ -58,3 +59,3 @@ export function post(s: State, g: Group, kind: number, star: number, line: numbe
+   const who = m.find((i) => i.id === star) ?? m[0];
+-  if (!it || !who || (!own && kind !== 6 && posted(s, g) >= POSTS)) return;
++  if (!it || it.era.ask || (kind === 6 && !pressDue(g, it.era)) || !who || (!own && kind !== 6 && posted(s, g) >= POSTS)) return;
+   const { era, soon } = it;
+@@ -71,6 +72,6 @@ export function post(s: State, g: Group, kind: number, star: number, line: numbe
+   const likes = Math.round(hot ? seen * 1.6 + (own ? 9000 : 26000) + (score - 60) * 1500 + rnd(s) * 6000 : seen);
+-  const pool = [...(score >= 50 ? [...GOOD, ...(talk ? HEARD : K.k ? DANCE : SING)] : talk ? QUIET : MEH), ...(soon ? SOON : [])];
++  const pool = [...(score >= 50 ? [...GOOD, ...(talk ? HEARD : K.k ? DANCE : SING), ...(K.k === 1 && !K.solo ? ["Everyone moves differently and it still fits. How?"] : [])] : talk ? QUIET : MEH), ...(soon ? SOON : [])];
+   const names = shuffle(s, [...FANS]);
+-  const notes = shuffle(s, pool).slice(0, 3).map((t, i): [string, string] => [names[i]!, fill(t, g, era.song.title, who.n)]);
+-  const c: Clip = { id: s.next++, week: s.week, song: era.song.title, soon: soon || undefined, kind, star: who.id, line, score, likes, up: likes, hot: hot || undefined, own: own || undefined, talk, notes };
++  const notes = shuffle(s, pool).slice(0, 3).map((t, i): [string, string] => [names[i]!, fill(t, g, title ?? era.song.title, who.n)]);
++  const c: Clip = { id: s.next++, week: s.week, song: title ?? era.song.title, soon: soon || undefined, kind, star: who.id, line, score, likes, up: likes, hot: hot || undefined, own: own || undefined, talk, notes };
+   g.feed = [c, ...feed(g)].slice(0, KEEP);
+@@ -87,3 +88,3 @@ export function post(s: State, g: Group, kind: number, star: number, line: numbe
+   if (hot) say(s, `${era.song.title} by ${g.name} is trending on ${APP}${own ? `, thanks to a video ${who.n} posted` : ""}.`);
+-  g.log = [`Week ${s.week}: ${own ? `${who.n} posted a` : "a"} ${K.n.toLowerCase()}, ${likes.toLocaleString("en")} likes.`, ...g.log].slice(0, 8);
++  g.log = [`Week ${s.week}: ${own ? `${who.n} posted ` : ""}${/^[aeiou]/i.test(K.n) ? "an" : "a"} ${K.n.toLowerCase()}, ${likes.toLocaleString("en")} likes.`, ...g.log].slice(0, 8);
+   return c;
+--- a/src/game/deals.ts
++++ b/src/game/deals.ts
+@@ -117,3 +117,5 @@ export function dealsWeek(s: State, g: Group): string[] {
+       call(s, g, w, d.b, 1.25);
+-      out.push(`${n} loved working with ${g.name} and wants to go on, for more money.`);
++      const o = w.offers.find((q) => q.b === d.b);
++      if (o && o.pay <= d.pay) { o.pay = Math.round(d.pay * 11 + 1) / 10; o.sign = Math.round(o.pay * 20) / 10; }
++      out.push(o ? `${n} loved working with ${g.name} and wants to go on, for more money.` : `${g.name}'s contract with ${n} is over.`);
+     } else out.push(`${g.name}'s contract with ${n} is over.`);
+--- a/src/game/desk.ts
++++ b/src/game/desk.ts
+@@ -74,3 +74,4 @@ export function offer(s: State, g: Group): number[] {
+   const order = GENRES.map((_, i) => (i + start) % GENRES.length).sort((a, b) => Number(like.includes(b)) - Number(like.includes(a)));
+-  return order.map((genre) => {
++  const left = order.filter((genre) => TRACKS.some((t, k) => t.g === genre && !own.has(k)));
++  return (left.length > 3 ? left : order).map((genre) => {
+     const kinds = TRACKS.flatMap((t, k) => (t.g === genre ? [k] : []));
+--- a/src/game/groups.ts
++++ b/src/game/groups.ts
+@@ -37,6 +37,3 @@ export function form(s: State, d: Draft): Group | undefined {
+   for (const i of side(s, m[0]!.man)) i.old = true;
+-  if (s.show) {
+-    for (const t of s.show.teams) t.ids = t.ids.filter((id) => !d.ids.includes(id));
+-    if (s.show.phase === "done" || side(s, !!s.show.boys).length < 4) s.show = undefined;
+-  }
++  if (s.show && (s.show.phase === "done" || !!s.show.boys === !!m[0]!.man)) s.show = undefined;
+   const g: Group = {
+--- a/src/game/people.ts
++++ b/src/game/people.ts
+@@ -245,3 +245,9 @@ export function release(s: State, id: number) {
+   s.trainees = s.trainees.filter((x) => x !== i);
+-  if (s.show) for (const t of s.show.teams) t.ids = t.ids.filter((x) => x !== id);
++  if (s.show) {
++    for (const t of s.show.teams) t.ids = t.ids.filter((x) => x !== id);
++    if (s.show.phase === "practice" || s.show.phase === "perform") {
++      s.show.teams = s.show.teams.filter((t) => t.ids.length > 1);
++      if (!s.show.teams.length) s.show = undefined;
++    }
++  }
+ }
+--- a/src/game/practice.ts
++++ b/src/game/practice.ts
+@@ -117,3 +117,3 @@ export function sitOut(s: State, g: Group, id: number): string {
+   if (!p.rest?.includes(id)) (p.rest ??= []).push(id);
+-  i.en = clamp(i.en + 6);
++  i.en = clamp(Math.max(i.en, Math.min(60, i.en + 6)));
+   return ["Thank you. I'll sit down and drink some water.", "Good idea. I'll watch the others for a bit.", "Okay! Call me when it's my part."][id % 3]!;
+@@ -136,3 +136,3 @@ export function rehearsed(s: State, g: Group): { got: number; why: string } {
+   const n = f && crew(s, [f.id])[0]?.n;
+-  return { got, why: !f ? (fixed ? "Your notes in practice paid off." : "") : `${n} ${FAULTS[f.kind]}${left.length > 1 ? `, and ${left.length - 1} more ${left.length > 2 ? "mistakes" : "mistake"}` : ""}. Tell them in the ${f.kind > 4 ? "singing" : "dance"} room.` };
++  return { got, why: !f ? (fixed ? "Your notes in practice paid off." : "") : `${n} ${FAULTS[f.kind]}${left.length > 1 ? `, and ${left.length - 1} more ${left.length > 2 ? "mistakes" : "mistake"}` : ""}. Tell them in the ${left.every((x) => x.kind > 4) ? "singing room" : left.some((x) => x.kind > 4) ? "dance and singing rooms" : "dance room"}.` };
+ }
+--- a/src/game/press.ts
++++ b/src/game/press.ts
+@@ -115,3 +115,3 @@ export function reply(s: State, i: Idol, q: number, v: number, used: number[]):
+ /** A press conference belongs to a song, once. Interviews are for any week. */
+-export const pressDue = (g: Group) => (g.era.result || g.past.length > 0) && !(g.feed ?? []).some((c) => c.kind === 6 && c.song === g.era.song.title) && !!g.era.song.title;
++export const pressDue = (g: Group, e = g.era.ask ? g.past.at(-1) : g.era) => !!e && (!!g.era.result || g.past.length > 0) && !(g.feed ?? []).some((c) => c.kind === 6 && c.song === e.song.title);
+ /** How the whole talk went, from 0 to 100. */
+--- a/src/game/score.ts
++++ b/src/game/score.ts
+@@ -45,3 +45,3 @@ export function balance(s: State, m: Idol[]): Balance {
+   if (weak.v < 50) notes.push(`${weak.n} is the weak spot. ${weak.best.n} leads it with ${Math.round(weak.v)}.`);
+-  if (low.v < 42) notes.push(known(s, low.a.id, low.b.id) ? `${low.a.n} and ${low.b.n} clash.` : "Someone here may clash. More rounds of the survival show can tell you who.");
++  if (low.v < 42) notes.push(known(s, low.a.id, low.b.id) ? `${low.a.n} and ${low.b.n} clash.` : s.show && s.show.phase !== "done" ? "Someone here may clash. More rounds of the survival show can tell you who." : "Someone here may clash. Those two were never in one team, so you can only guess who.");
+   if (team >= 62) notes.push("They work well together.");
+@@ -159,3 +159,3 @@ export function danceScore(moves: number[], form: number, concept: number, song:
+   if (goodForm.includes(form)) v += 14;
+-  else tips.push(`With ${m.length} people, another formation would fill the stage better.`);
++  else tips.push(`With ${m.length === 1 ? "1 person" : `${m.length} people`}, another formation would fill the stage better.`);
+   return { v: clamp(Math.round(v)), why: tips[0] ?? "Clean, fresh and easy to copy.", tips };
+--- a/src/game/show.ts
++++ b/src/game/show.ts
+@@ -81,2 +81,3 @@ export function coachDay(s: State, choice: number[]) {
+     const m = crew(s, t.ids);
++    if (!m.length) return;
+     const energy = mean(m.map((i) => i.en));
+@@ -93,4 +94,4 @@ export function coachDay(s: State, choice: number[]) {
+     } else for (const i of m) i.en = clamp(i.en + 34);
+-    const [a, b] = shuffle(s, m);
+-    const v = chem(s, a!, b!);
++    const [a, b = a] = shuffle(s, m);
++    const v = a === b ? 50 : chem(s, a!, b!);
+     const good = v >= 55;
+@@ -107,2 +108,3 @@ function markTeam(s: State, t: Team) {
+   const m = crew(s, t.ids);
++  if (!m.length) { t.parts = []; t.score = 0; return; }
+   const g = COVER_SONGS[t.song]!.g;
+--- a/src/game/week.ts
++++ b/src/game/week.ts
+@@ -13,3 +13,3 @@ import { mixTeams } from "./show.ts";
+ 
+-export type Digest = { lines: string[]; folded: Past[]; money: number };
++export type Digest = { lines: string[]; folded: Past[]; money: number; /** What the building and the trainees cost. */ rent?: [cost: number, trainees: number] };
+ export function week(s: State): Digest {
+@@ -20,3 +20,4 @@ export function week(s: State): Digest {
+   if (party) out.lines.push(party);
+-  s.cash -= 1.2 + s.trainees.length * 0.2;
++  out.rent = [1.2 + s.trainees.length * 0.2, s.trainees.length];
++  s.cash -= out.rent[0];
+   for (const i of s.trainees) {
+@@ -34,2 +35,4 @@ export function week(s: State): Digest {
+     const was = g.purse;
++    // Without enough fans for a concert, the group practises instead
++    if (g.plan === 5 && g.fans < 20000) g.plan = 0;
+     g.purse -= upkeep(g) + PLANS[g.plan]!.cost;
+@@ -46,3 +49,3 @@ export function week(s: State): Digest {
+     g.purse += sales;
+-    g.goods.forEach((x, k) => x.on && (x.sold += Math.round(g.fans * [0.012, 0.02, 0.014, 0.012][k]! * [1.5, 1, 0.55][x.price]!)));
++    g.goods.forEach((x, k) => x.on && (k !== 3 || !!g.era.result || g.past.length > 0) && (x.sold += Math.round(g.fans * [0.012, 0.02, 0.014, 0.012][k]! * [1.5, 1, 0.55][x.price]!)));
+     const name = PLANS[g.plan]!.n;
+@@ -99,3 +102,3 @@ export function week(s: State): Digest {
+   if (s.week % 6 === 0) {
+-    s.trend = int(s, 0, GENRES.length - 1);
++    s.trend = (s.trend + int(s, 1, GENRES.length - 1)) % GENRES.length;
+     out.lines.push(`${GENRES[s.trend]!.n} is the new trend.`);
+@@ -110,3 +113,3 @@ export function week(s: State): Digest {
+   if (s.week % 52 === 0) {
+-    const top = [...s.groups].sort((a, b) => b.fans - a.fans)[0];
++    const top = s.groups.filter((g) => g.era.result || g.past.length).sort((a, b) => b.fans - a.fans)[0];
+     if (top) {
+--- a/src/ui/Audition.tsx
++++ b/src/ui/Audition.tsx
+@@ -12,3 +12,3 @@ import { open } from "../game/ask.ts";
+ import { intro } from "../game/past.ts";
+-import { Age, Art, Btn, Face, GroupPick, Kinds, Screen, Stars, Tabs, useGame } from "./kit.tsx";
++import { Age, Art, asked, Btn, Face, GroupPick, Kinds, Screen, Stars, Tabs, useGame, useKeep } from "./kit.tsx";
+ import { hush, prepare, speak, speaking } from "../audio/speech.ts";
+@@ -33,3 +33,3 @@ export function Audition() {
+   // Kept here, so talking to someone again doesn't undo your choices
+-  const [ids, setIds] = useState<number[]>([]);
++  const [ids, setIds] = useKeep<number[]>("ids", []);
+   if (!h || !s.audition.length) return <Invite />;
+@@ -75,4 +75,2 @@ const SING = "Could you sing the song you prepared?";
+ const DANCE = "Could you show us the dance you prepared?";
+-/** What you asked each person since the game was opened. */
+-const asked = new Map<string, string[]>();
+ 
+@@ -117,4 +115,6 @@ function Room({ who }: { who?: number }) {
+     if (!muted) { void speak(wake(), i, again ? [] : first(i), ms); ready(pick, singer(i)); }
+-    return () => { window.clearTimeout(k); hush(); };
++    return () => window.clearTimeout(k);
+   }, [i.id, step, muted]);
++  // Their answer goes on while the next part begins
++  useEffect(() => hush, [i.id, muted]);
+   const key = `${i.id}${i.n}`;
+@@ -128,2 +128,3 @@ function Room({ who }: { who?: number }) {
+   const show = (tab: number) => {
++    hush();
+     if (!muted) wake();
+@@ -208,3 +209,8 @@ function Room({ who }: { who?: number }) {
+           {step ? <Words i={i} step={step} pick={pick} turn={run} /> : <Script i={i} lines={lines} />}
+-          {step ? <p className="px-1 text-center text-sm leading-tight md:text-base"><b>Kiwi:</b> {hint(i, step)}</p> : null}
++          {step ? (
++            <div className="grid px-1 text-center text-sm leading-tight md:text-base">
++              <p className={`col-start-1 row-start-1 ${run.heard ? "" : "invisible"}`}><b>Kiwi:</b> {hint(i, step)}</p>
++              {run.heard ? null : <p className="col-start-1 row-start-1 self-center">Kiwi is {step === 1 ? "listening" : "watching"}.</p>}
++            </div>
++          ) : null}
+           {/* On an iPad held upright these pair up, so that the room keeps its size */}
+--- a/src/ui/Board.tsx
++++ b/src/ui/Board.tsx
+@@ -107,3 +107,3 @@ export function Meeting() {
+           })}
+-          {list.length ? <li className="px-1 text-xs text-muted">The next meeting is next week, with new ideas.</li> : <li className="rounded-2xl bg-panel px-3 py-2 text-sm">No ideas yet. Hold an audition first, and there will be plenty.</li>}
++          {list.length ? <li className="px-1 text-xs text-muted">The next meeting is next week, with new ideas.</li> : <li className="rounded-2xl bg-panel px-3 py-2 text-sm">{s.trainees.length ? "No ideas this week. Finish the survival show and form a group first." : "No ideas yet. Hold an audition first, and there will be plenty."}</li>}
+         </ul>
+--- a/src/ui/Cast.tsx
++++ b/src/ui/Cast.tsx
+@@ -1,3 +1,3 @@
+ import { useEffect, useRef, useState } from "react";
+-import { LOGO_FONTS, LOGO_LAYOUTS, LOGO_MARKS, logo } from "../art/goods.ts";
++import { LOGO_FONTS, LOGO_MARKS, logo } from "../art/goods.ts";
+ import { MOVES } from "../art/pose.ts";
+@@ -154,3 +154,3 @@ export function ShowFlow() {
+   const [sure, setSure] = useState(false);
+-  const pool = line(s, boys);
++  const pool = line(s, s.show ? !!s.show.boys : boys);
+   const show = s.show;
+@@ -185,3 +185,3 @@ export function ShowFlow() {
+     const [least, most] = teamRange(pool.length);
+-    const more = (n: number) => { act((d) => mixTeams(d, n)); setHeld(undefined); };
++    const more = (n: number) => { act((d) => mixTeams(d, n)); setHeld(undefined); setSure(false); };
+     const tap = (id: number, k: number) => {
+@@ -320,3 +320,3 @@ export function ShowFlow() {
+       >
+-        <ol className={`grid gap-x-3 gap-y-0.5 rounded-2xl bg-panel p-2 text-sm ${best.length > 3 ? "grid-cols-2" : ""}`}>
++        <ol className={`grid gap-x-3 gap-y-0.5 rounded-2xl bg-panel p-2 text-sm ${best.length > 3 ? `grid-cols-2 ${best.length < 9 ? "tall:grid-cols-1" : ""}` : ""}`}>
+           {best.map((b, j) => <li key={j} className="flex min-w-0 gap-1"><b>{j + 1}.</b><span className="min-w-0 flex-1 truncate">Team {letter(teams.indexOf(b))}, {b.heart ? `♥ ${who(s, b.heart)?.n ?? ""}` : who(s, b.mvp!)?.n ?? ""}</span><b>{b.score}</b></li>)}
+@@ -393,3 +393,3 @@ export function Form() {
+       onBack={() => setPage(0)}
+-      art={<Art label="Logo and members" draw={(x, w, h, dpr) => { room(x, w, h, "#ffffff", "#fbe6f3"); logo(x, d.logo, d.name || "Your group", w / 2, h * 0.2, w * 0.7, h * 0.32); lineup(x, cast(front(m)), w, h, dpr, 0, 0, "smile", 0.97, h * 0.37); }} />}
++      art={<Art label="Logo and members" draw={(x, w, h, dpr) => { room(x, w, h, "#ffffff", "#fbe6f3"); logo(x, d.logo, d.name || "Your group", w / 2, h * 0.2, w * 0.7, h * 0.32); lineup(x, cast(bare(front(m))), w, h, dpr, 0, 0, "smile", 0.97, h * 0.37); }} />}
+     >
+@@ -402,3 +402,3 @@ export function Form() {
+         <Colour label="Colour 2" value={d.c2} onPick={(x) => tone(d.c1, x)} />
+-        <Btn kind="main" off={!d.name.trim() || !d.fandom.trim()} onClick={() => setPage(2)}>Next</Btn>
++        <Btn kind="main" off={!d.name.trim() || !d.fandom.trim()} onClick={() => { setD({ ...d, purse: [d.purse, 40, 25].find((p) => s.cash >= launchCost(s, p)) ?? d.purse }); setPage(2); }}>Next</Btn>
+       </div>
+@@ -410,3 +410,3 @@ export function Form() {
+       onBack={() => setPage(1)}
+-      art={<Art live label="The new group" draw={(x, w, h, dpr, t) => { room(x, w, h, c.cols[0]![0], c.cols[0]![2]); logo(x, d.logo, d.name, w / 2, h * 0.14, w * 0.6, h * 0.2); lineup(x, cast(front(m)), w, h, dpr, t, 0, "smile", 0.97, h * 0.25); }} />}
++      art={<Art live label="The new group" draw={(x, w, h, dpr, t) => { room(x, w, h, c.cols[0]![0], c.cols[0]![2]); logo(x, d.logo, d.name, w / 2, h * 0.14, w * 0.6, h * 0.2); lineup(x, cast(bare(front(m))), w, h, dpr, t, 0, "smile", 0.97, h * 0.25); }} />}
+     >
+@@ -421,2 +421,7 @@ export function Form() {
+ 
++/** From the first group picture on they are idols, and idols wear no glasses. */
++const bare = (m: Idol[]) => m.map((i) => (i.fit.acc === 4 ? { ...i, fit: { ...i.fit, acc: 0 } } : i));
++/** Where the mark goes, in words short enough for the button row. */
++const LAYOUTS = ["On top", "Beside", "Badge", "No mark"];
++
+ export function LogoEdit({ value: l, onChange }: { value: Draft["logo"]; onChange: (l: Draft["logo"]) => void }) {
+@@ -427,3 +432,3 @@ export function LogoEdit({ value: l, onChange }: { value: Draft["logo"]; onChang
+       <Pick label="Letters" value={LOGO_FONTS[l.font]} onStep={(k) => onChange({ ...l, font: step(l.font, k, LOGO_FONTS.length) })} />
+-      <Pick label="Layout" value={LOGO_LAYOUTS[l.layout]} onStep={(k) => onChange({ ...l, layout: step(l.layout, k, LOGO_LAYOUTS.length) })} />
++      <Pick label="Layout" value={LAYOUTS[l.layout]} onStep={(k) => onChange({ ...l, layout: step(l.layout, k, LAYOUTS.length) })} />
+       <Btn onClick={() => onChange({ ...l, mark: Math.floor(rnd(r.current) * 10), font: Math.floor(rnd(r.current) * 5), layout: Math.floor(rnd(r.current) * 4) })}>Surprise me</Btn>
+--- a/src/ui/Clips.tsx
++++ b/src/ui/Clips.tsx
+@@ -85,3 +85,3 @@ export function Clips({ id, who }: { id: number; who?: number }) {
+         {trending(s).map((r, i) => (
+-          <li key={`${r.t}${r.by}`} className={`flex max-h-20 min-h-0 items-center gap-3 rounded-2xl px-3 ${r.mine ? "bg-btn text-btnink" : "bg-panel"}`}>
++          <li key={`${r.t}${r.by}${i}`} className={`flex max-h-20 min-h-0 items-center gap-3 rounded-2xl px-3 ${r.mine ? "bg-btn text-btnink" : "bg-panel"}`}>
+             <span className="w-5 text-right font-display text-lg font-bold">{i + 1}</span>
+@@ -117,3 +117,3 @@ const Notes = ({ c }: { c: Clip }) => (
+ function NewClip({ id, first = 0, onBack: leave }: { id: number; first?: number; onBack: () => void }) {
+-  const { s, act } = useGame();
++  const { s, act, go } = useGame();
+   const g = useGroup(id)!;
+@@ -162,5 +162,5 @@ function NewClip({ id, first = 0, onBack: leave }: { id: number; first?: number;
+   // A press conference comes once with every song, and an interview counts like any other video
+-  const off = kind === 6 ? !pressDue(g) : !left;
++  const off = kind === 6 ? !pressDue(g, it.era) : !left;
+   return (
+-    <Screen title="New video" sub={it.soon ? `A first look at ${c.song}` : c.song} onBack={out} art={<Video g={g} m={m} c={c} burst={0} />}>
++    <Screen title="New video" sub={it.era.ask ? "They have no song yet" : it.soon ? `A first look at ${c.song}` : c.song} onBack={out} art={<Video g={g} m={m} c={c} burst={0} />}>
+       <Tabs list={["Whole group", "One member", "Talking"]} value={chat ? 2 : K.solo ? 1 : 0} onPick={(i) => { setKind(i === 2 && !pressDue(g) ? 7 : [TOGETHER, ALONE, TALKS][i]![0]!); setLine(0); }} />
+@@ -170,3 +170,3 @@ function NewClip({ id, first = 0, onBack: leave }: { id: number; first?: number;
+       {all.length > 1 ? <Pick label="Song" value={it.soon ? `${c.song}, a first look` : c.song} onStep={(d) => setWhich(step(which, d, all.length))} /> : null}
+-      <Btn kind="main" off={off} onClick={() => { if (chat) { wake(); setTalk([]); setLive(act((d) => questions(d, g, kind === 6))); } else send(); }}>{off ? (kind === 6 ? "Next one with your next song" : "Next video next week") : chat ? `Start the ${K.n.toLowerCase()}` : "Post it"}</Btn>
++      {it.era.ask ? <Btn kind="main" onClick={() => go({ k: "song", id })}>Choose a song first</Btn> : <Btn kind="main" off={off} onClick={() => { if (chat) { wake(); setTalk([]); setLive(act((d) => questions(d, g, kind === 6))); } else send(); }}>{off ? (kind === 6 ? "Next one with your next song" : "Next video next week") : chat ? `Start the ${K.n.toLowerCase()}` : "Post it"}</Btn>}
+     </Screen>
+--- a/src/ui/Concept.tsx
++++ b/src/ui/Concept.tsx
+@@ -10,3 +10,3 @@ const Swatch = ({ cols }: { cols: readonly string[] }) => (
+   // dynamic: the colours belong to the concept
+-  <span className="flex" aria-hidden="true">{cols.map((c) => <span key={c} className="-ml-1 size-4 rounded-full border border-line first:ml-0" style={{ background: c }} />)}</span>
++  <span className="flex" aria-hidden="true">{cols.map((c, i) => <span key={`${c}${i}`} className="-ml-1 size-4 rounded-full border border-line first:ml-0" style={{ background: c }} />)}</span>
+ );
+@@ -54,3 +54,3 @@ export function ConceptRoom({ id, start = 0 }: { id: number; start?: number }) {
+           <div className="grid grid-cols-3 gap-1">
+-            {k.cols.map((q, i) => <Btn key={q[0]} on={i === cols} onClick={() => setCols(i)} label={`Colours ${i + 1}`}><Swatch cols={q} /></Btn>)}
++            {k.cols.map((q, i) => <Btn key={i} on={i === cols} onClick={() => setCols(i)} label={`Colours ${i + 1}`}><Swatch cols={q} /></Btn>)}
+             <Btn on={dye} onClick={() => setDye(!dye)} className="px-1! text-xs!">{dye ? "New hair" : "Same hair"}</Btn>
+--- a/src/ui/Goods.tsx
++++ b/src/ui/Goods.tsx
+@@ -1,2 +1,2 @@
+-import { useEffect, useState } from "react";
++import { useEffect, useRef, useState } from "react";
+ import { crowd } from "../art/crowd.ts";
+@@ -11,2 +11,3 @@ import { LogoEdit } from "./Cast.tsx";
+ import { Art, Btn, cast, Colour, Field, Pick, room, Screen, step, Tabs, useKeep } from "./kit.tsx";
++import { present } from "../game/practice.ts";
+ import { useEra } from "./Make.tsx";
+@@ -208,3 +209,3 @@ export function GoodsRoom({ id }: { id: number }) {
+         </div>
+-      ) : <p className="rounded-2xl bg-panel p-2 text-sm">Uses the cover from your latest era. {g.era.result || g.past.length ? "Fans can order it now." : "It starts selling after the first release."}</p>}
++      ) : <p className="rounded-2xl bg-panel p-2 text-sm">Uses the cover from your latest era. {g.era.result || g.past.length ? (item?.on ? "Fans can order it now." : "Put it on sale and fans can order it.") : "It starts selling after the first release."}</p>}
+       {item ? <Tabs list={["Low price", "Fair price", "High price"]} value={item.price} onPick={(p) => edit((x) => { x.goods[k]!.price = p; })} /> : null}
+@@ -222,4 +223,7 @@ export function Fans({ id }: { id: number }) {
+   const date = kind === 0 && can;
++  const shown = useRef(text ? `${kind} ${weeks}` : "");
+   useEffect(() => {
+-    if (g) setText(letterText(g, m, kind, weeks));
++    if (shown.current === `${kind} ${weeks}`) return;
++    shown.current = `${kind} ${weeks}`;
++    if (g) setText(letterText(g, present(s, g), kind, weeks));
+     // biome-ignore lint: only a new template replaces the player's words
+--- a/src/ui/Make.tsx
++++ b/src/ui/Make.tsx
+@@ -132,3 +132,3 @@ export function StyleRoom({ id, who: first }: { id: number; who?: number }) {
+ export const Row = ({ m, fits, value, onPick }: { m: Idol[]; fits: Era["fits"]; value: number; onPick: (id: number) => void }) => (
+-  <div className="grid grid-cols-6 gap-1">
++  <div className={`grid gap-1 ${m.length < 6 ? "grid-cols-5" : "grid-cols-6"}`}>
+     {m.map((i) => (
+--- a/src/ui/Practice.tsx
++++ b/src/ui/Practice.tsx
+@@ -354,3 +354,3 @@ export function Practice({ id, sing = false }: { id: number; sing?: boolean }) {
+           {run ? <p className="px-1 text-center text-xs leading-tight text-muted">Tap someone to tell them what you noticed.</p> : <p className="px-1 text-center text-xs leading-tight"><b>Kiwi:</b> {kiwi}</p>}
+-          <div className="grid grid-cols-6 gap-1">
++          <div className={`grid gap-1 ${here.length < 6 ? "grid-cols-5" : "grid-cols-6"}`}>
+             {here.map((q) => (
+@@ -387,8 +387,8 @@ export function Practice({ id, sing = false }: { id: number; sing?: boolean }) {
+ function useDrag(move: (dx: number) => void, tap: (x: number, y: number) => void) {
+-  const from = useRef<{ x: number; y: number; at: number; far: number } | undefined>(undefined);
++  const from = useRef<{ id: number; x: number; y: number; at: number; far: number } | undefined>(undefined);
+   return {
+-    onPointerDown: (e: React.PointerEvent) => { e.currentTarget.setPointerCapture?.(e.pointerId); from.current = { x: e.clientX, y: e.clientY, at: performance.now(), far: 0 }; },
++    onPointerDown: (e: React.PointerEvent) => { if (from.current) return; e.currentTarget.setPointerCapture?.(e.pointerId); from.current = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), far: 0 }; },
+     onPointerMove: (e: React.PointerEvent) => {
+       const f = from.current;
+-      if (!f) return;
++      if (f?.id !== e.pointerId) return;
+       const dx = e.clientX - f.x;
+@@ -401,4 +401,5 @@ function useDrag(move: (dx: number) => void, tap: (x: number, y: number) => void
+       const f = from.current;
++      if (f?.id !== e.pointerId) return;
+       from.current = undefined;
+-      if (!f || f.far > 8 || performance.now() - f.at > 600) return;
++      if (f.far > 8 || performance.now() - f.at > 600) return;
+       const r = e.currentTarget.getBoundingClientRect();
+@@ -406,3 +407,3 @@ function useDrag(move: (dx: number) => void, tap: (x: number, y: number) => void
+     },
+-    onPointerCancel: () => { from.current = undefined; },
++    onPointerCancel: (e: React.PointerEvent) => { if (from.current?.id === e.pointerId) from.current = undefined; },
+   };
+--- a/src/ui/Producers.tsx
++++ b/src/ui/Producers.tsx
+@@ -79,2 +79,3 @@ export function Producers({ g, m, back }: { g: Group; m: Idol[]; back: () => voi
+   useQuiet();
++  useEffect(() => () => { ask.current++; }, []);
+   const k = d?.list[at % d.list.length] ?? 0;
+@@ -137,3 +138,3 @@ export function Producers({ g, m, back }: { g: Group; m: Idol[]; back: () => voi
+   const pick = () => {
+-    act((x) => take(mine(x), k));
++    act((x) => { if (album || !mine(x).desk!.took.includes(k)) take(mine(x), k); });
+     if (!album) sign();
+@@ -220,3 +221,3 @@ export function SongRoom({ id }: { id: number }) {
+           <p className="text-xs font-bold">{roles[k]} {k ? "goes to" : "is sung by"}</p>
+-          <div className="grid grid-cols-6 gap-1">
++          <div className={`grid gap-1 ${m.length < 6 ? "grid-cols-5" : "grid-cols-6"}`}>
+             {m.map((i) => {
+--- a/src/ui/Record.tsx
++++ b/src/ui/Record.tsx
+@@ -34,2 +34,3 @@ export function RecordRoom({ id }: { id: number }) {
+   useQuiet();
++  useEffect(() => () => { ask.current++; }, []);
+   const m = g ? present(s, g) : all;
+@@ -109,2 +110,3 @@ export function RecordRoom({ id }: { id: number }) {
+     : take ? take.says
++    : tab === 0 && got ? `The ${PARTS[part]!.toLowerCase()} is recorded. You can still change who sings it, and then we record it again.`
+     : tab === 0 ? (part === 1 ? "The chorus is for everyone, unless you want it smaller." : `I hear ${name(share(m)[part as 0][0]!)} on the ${PARTS[part]!.toLowerCase()}. What do you think?`)
+@@ -137,3 +139,3 @@ export function RecordRoom({ id }: { id: number }) {
+         <>
+-          <div className="grid grid-cols-6 gap-1 lg:tall:grid-cols-4">
++          <div className={`grid gap-1 ${m.length < 6 ? "grid-cols-5" : "grid-cols-6"} lg:tall:grid-cols-4`}>
+             {m.map((i) => {
+@@ -171,6 +173,6 @@ export function RecordRoom({ id }: { id: number }) {
+         <>
+-          <Pick label="Words under the video" value={caption(g, { kind: FILM, line: words, song: g.era.song.title }, "")} onStep={(d) => setWords(step(words, d, KINDS[FILM]!.lines.length))} />
++          <Pick label="Words under the video" value={caption(g, { kind: FILM, line: words, song: song?.title ?? "" }, "")} onStep={(d) => setWords(step(words, d, KINDS[FILM]!.lines.length))} />
+           <div className="grid grid-cols-2 gap-1.5">
+             <Btn kind={filmed ? "soft" : "main"} onClick={() => (run ? halt() : void start("film"))}>{run ? "Stop" : filmed ? "Film it again" : "Film them practising"}</Btn>
+-            <Btn kind={filmed && left ? "main" : "soft"} off={!filmed || !left || !!run} onClick={() => setClip(act((d) => post(d, d.groups.find((q) => q.id === id)!, FILM, g.leader, words)))}>{left ? "Post for the fans" : "Next video next week"}</Btn>
++            <Btn kind={filmed && left ? "main" : "soft"} off={!filmed || !left || !!run} onClick={() => setClip(act((d) => post(d, d.groups.find((q) => q.id === id)!, FILM, g.leader, words, 0, false, undefined, song?.title)))}>{left ? "Post for the fans" : "Next video next week"}</Btn>
+           </div>
+--- a/src/ui/Release.tsx
++++ b/src/ui/Release.tsx
+@@ -1,2 +1,2 @@
+-import { useRef, useState } from "react";
++import { useRef } from "react";
+ import { light } from "../art/kit.ts";
+@@ -4,5 +4,5 @@ import { lineup, type Show as Stage } from "../art/stage.ts";
+ import { albumName, big, drop, eraSongs, FLOP, front, type Group, hitName, judge, releaseCost, type Result, type Song, who, won } from "../game/engine.ts";
+-import { openFaults, present, sungBy } from "../game/engine.ts";
++import { openFaults, present, sungBy, undecided, waiting } from "../game/engine.ts";
+ import { Performance } from "./Cast.tsx";
+-import { Art, Btn, cast, Parts, room, Screen, useGame, useGroup } from "./kit.tsx";
++import { Art, Btn, cast, Parts, room, Screen, useGame, useGroup, useKeep } from "./kit.tsx";
+ import { mark3 } from "./Make.tsx";
+@@ -18,7 +18,7 @@ export function Release({ id }: { id: number }) {
+   const g = useGroup(id);
+-  const [run, setRun] = useState<{ g: Group; show: Stage; song: Song; res: Result }>();
+-  const [ended, setEnded] = useState(false);
++  const [run, setRun] = useKeep<{ g: Group; show: Stage; song: Song; res: Result } | undefined>("run", undefined);
++  const [ended, setEnded] = useKeep("ended", false);
+   const shown = useRef(0);
+   if (!run) {
+-    if (!g || g.era.result) return null;
++    if (!g || g.era.result) return <Screen title="Nothing to release" onBack={back}><Btn kind="main" onClick={() => home(g ? 2 : 1)}>Continue</Btn></Screen>;
+     const m = present(s, g);
+@@ -26,2 +26,3 @@ export function Release({ id }: { id: number }) {
+     const cost = releaseCost(g);
++    const ill = undecided(g) ?? waiting(g);
+     return (
+@@ -37,3 +38,3 @@ export function Release({ id }: { id: number }) {
+                 </span>
+-                <span className={`text-sm font-bold ${p.max && p.got / p.max < 0.45 ? "text-danger" : ""}`}>{p.max ? mark3((p.got / p.max) * 115) : p.got > 0 ? "Helps" : "Hurts"}</span>
++                <span className={`text-sm font-bold ${(p.max ? (p.got / p.max) * 115 < 40 : p.got <= 0) ? "text-danger" : ""}`}>{p.max ? mark3((p.got / p.max) * 115) : p.got > 0 ? "Helps" : "Hurts"}</span>
+                 <span aria-hidden="true" className="w-3 text-lg">{FIX[p.n] ? "›" : ""}</span>
+@@ -44,3 +45,3 @@ export function Release({ id }: { id: number }) {
+         <p className={`rounded-2xl p-2 text-sm font-bold ${j.total < FLOP + 4 ? "border-2 border-danger" : "bg-panel"}`}>{j.total < FLOP + 4 ? "This could flop. A flop bankrupts the group." : j.total < 55 ? "Risky, but it may work." : j.total < 72 ? "This has a good chance." : "This could be a hit."}</p>
+-        <Btn kind="main" off={g.purse < cost} onClick={() => { const copy = structuredClone(g); const res = act((d) => drop(d, d.groups.find((q) => q.id === id)!)); if (res) setRun({ g: copy, show: { ...stageOf(copy, structuredClone(m)), skill: openFaults(s, copy) }, song: { ...copy.era.song, parts: sungBy(copy) }, res }); }}>{g.purse < cost ? "Not enough money. Invest first." : "Release it and go on stage"}</Btn>
++        <Btn kind="main" off={g.purse < cost} onClick={() => { if (ill) return go({ k: "group", id }, true); const copy = structuredClone(g); const res = act((d) => drop(d, d.groups.find((q) => q.id === id)!)); if (res) setRun({ g: copy, show: { ...stageOf(copy, structuredClone(m)), skill: openFaults(s, copy) }, song: { ...copy.era.song, parts: sungBy(copy) }, res }); }}>{g.purse < cost ? "Not enough money. Invest first." : ill ? `${who(s, ill.id)?.n} is resting. Back to ${g.name}` : "Release it and go on stage"}</Btn>
+       </Screen>
+--- a/src/ui/Studio.tsx
++++ b/src/ui/Studio.tsx
+@@ -1,5 +1,5 @@
+-import { useState } from "react";
++import { useEffect, useRef, useState } from "react";
+ import { logo } from "../art/goods.ts";
+ import { lineup } from "../art/stage.ts";
+-import { play, stop, wake } from "../audio/synth.ts";
++import { play, type Player, stop, wake } from "../audio/synth.ts";
+ import { GENRES, PLANS, ROOMS, STATS, TRAITS } from "../game/data.ts";
+@@ -80,5 +80,6 @@ export function Home() {
+     >
+-      <ul className="max-h-[45dvh] min-h-0 space-y-1.5 overflow-y-auto">
++      <ul className="max-h-[45dvh] min-h-0 space-y-1.5 side:tall:max-h-[62dvh] overflow-y-auto">
+         {digest.folded.map((p) => <li key={p.name} className="rounded-2xl border-2 border-danger p-3 text-sm font-bold">{p.name} went bankrupt. {p.why} The members are trainees again.</li>)}
+         {digest.lines.length ? digest.lines.map((l) => <li key={l} className="rounded-2xl bg-panel p-2.5 text-sm">{l}</li>) : <li className="rounded-2xl bg-panel p-3 text-sm">A quiet week. The trainees practised.</li>}
++        {digest.rent ? <li className="rounded-2xl bg-panel p-2.5 text-sm">Rent{digest.rent[1] ? ` and lessons for ${digest.rent[1]} ${digest.rent[1] === 1 ? "trainee" : "trainees"}` : ""}: {won(digest.rent[0])}.</li> : null}
+       </ul>
+@@ -124,3 +125,3 @@ export function Home() {
+         <Btn kind="line" onClick={() => go({ k: "past" })}>Past groups</Btn>
+-        <Btn onClick={() => setDigest(act(week))}>Next week ›</Btn>
++        <Btn onClick={() => setDigest(act(week))}>Next week</Btn>
+       </div>
+@@ -233,2 +234,3 @@ export function Charts() {
+   const hits = all.filter((r) => r.x.hit).length;
++  const playing = useRef<Player>(undefined);
+   const hear = (key: string, x: Song) => {
+@@ -237,5 +239,10 @@ export function Charts() {
+     wake();
+-    play(x, { muted, what: x.track === undefined ? true : "demo" });
++    playing.current = play(x, { muted, what: x.track === undefined ? true : "demo" });
+     setOn(key);
+   };
++  useEffect(() => {
++    if (!on) return;
++    const t = setInterval(() => { const p = playing.current; if (p && p.beat() >= p.length) { p.stop(); setOn(""); } }, 500);
++    return () => clearInterval(t);
++  }, [on]);
+   return (
+--- a/src/ui/Turn.tsx
++++ b/src/ui/Turn.tsx
+@@ -24,2 +24,4 @@ export function useTurn(i: Idol, step: number, pick: number, round: number, wait
+   const [name, setName] = useState("");
++  // Who has been heard far enough to say something about them
++  const [heard, setHeard] = useState("");
+   const tick = useRef<() => number>(() => -1);
+@@ -42,2 +44,3 @@ export function useTurn(i: Idol, step: number, pick: number, round: number, wait
+         else setName(naming(i.id, b));
++        if (b >= end * 0.4) setHeard(`${i.id} ${step}`);
+         if (b < end) return;
+@@ -57,3 +60,3 @@ export function useTurn(i: Idol, step: number, pick: number, round: number, wait
+   }, [i.id, step, pick, round, muted]);
+-  return { word, on, name, tick };
++  return { word, on, name, tick, heard: heard === `${i.id} ${step}` };
+ }
+--- a/src/ui/Work.tsx
++++ b/src/ui/Work.tsx
+@@ -21,3 +21,3 @@ export function Work({ id }: { id: number }) {
+   const [shoot, setShoot] = useState<number>();
+-  const [show, setShow] = useState<number>();
++  const [show, setShow] = useKeep<number | undefined>("show", undefined);
+   const fresh = !!g && !g.work;
+@@ -42,3 +42,3 @@ export function Work({ id }: { id: number }) {
+             <Pick label={`Invitation ${(at % w.tv.length) + 1} of ${w.tv.length}`} value={TV[v.k]!.n} note={TV[v.k]!.d} onStep={(d) => setAt(step(at % w.tv.length, d, w.tv.length))} />
+-            <p className="rounded-2xl bg-panel p-2 text-center text-sm">{TV[v.k]!.tasks.map((q) => STATS[q.k]).filter((q, i, l) => l.indexOf(q) === i).join(" and ")} will help here. Open until week {v.until}.</p>
++            <p className="rounded-2xl bg-panel p-2 text-center text-sm">{TV[v.k]!.tasks.map((q) => STATS[q.k]).filter((q, i, l) => l.indexOf(q) === i).join(", ").replace(/, ([^,]+)$/, " and $1")} will help here. Open until week {v.until}.</p>
+             <Btn kind="main" onClick={() => { if (mine((d, q) => goOn(d, q, v.k))) setShow(v.k); }}>Go on the show</Btn>
+@@ -128,5 +128,5 @@ function OnAir({ id, k, onBack }: { id: number; k: number; onBack: () => void })
+   const m = present(s, g);
+-  const [round, setRound] = useState(0);
++  const [round, setRound] = useKeep("round", 0);
+   const [star, setStar] = useState(g.leader);
+-  const [res, setRes] = useState<{ ok: boolean; text: string; fans: number }[]>([]);
++  const [res, setRes] = useKeep<{ ok: boolean; text: string; fans: number }[]>("res", []);
+   const v = TV[k]!;
+@@ -141,3 +141,3 @@ function OnAir({ id, k, onBack }: { id: number; k: number; onBack: () => void })
+       <Facts list={[[`${wins} of 3`, "tasks done"], [`+${big(res.reduce((n, r) => n + r.fans, 0))}`, "new fans"], [`${Math.round(g.love)}`, "fan love"]]} />
+-      <Btn kind="main" onClick={onBack}>Continue</Btn>
++      <Btn kind="main" onClick={() => { setRound(0); setRes([]); onBack(); }}>Continue</Btn>
+     </Screen>
+--- a/src/ui/kit.tsx
++++ b/src/ui/kit.tsx
+@@ -17,2 +17,4 @@ export const useGame = () => useContext(Ctx);
+ const kept = new Map<string, unknown>();
++/** What you asked each person at the auditions since the game was opened. */
++export const asked = new Map<string, string[]>();
+ /** Which screen the parts below belong to. */
+@@ -117,4 +119,4 @@ export function Pick({ label, value, onStep, note, className = "" }: { label: st
+         <div className="text-[0.6875rem] leading-tight text-muted">{label}</div>
+-        <div className="truncate text-sm leading-tight font-bold">{value}</div>
+-        {note ? <div className="truncate text-[0.6875rem] leading-tight text-muted">{note}</div> : null}
++        <div className="truncate rail:tall:line-clamp-2 rail:tall:whitespace-normal text-sm leading-tight font-bold">{value}</div>
++        {note ? <div className="truncate rail:tall:line-clamp-2 rail:tall:whitespace-normal text-[0.6875rem] leading-tight text-muted">{note}</div> : null}
+       </div>
+@@ -187,3 +189,3 @@ export function Screen({ over, title, sub, onBack, art, children, right }: { /**
+       {art ? <div className="relative min-h-0 overflow-hidden side:col-start-1 side:row-span-2 side:row-start-1">{art}</div> : null}
+-      <div className={`mx-auto flex min-h-0 w-full max-w-2xl flex-col gap-1.5 p-2 side:pt-0 ${art ? "side:col-start-2 side:justify-center" : ""}`}>{children}</div>
++      <div className={`mx-auto flex min-h-0 w-full max-w-2xl flex-col gap-1.5 p-2 side:pt-0 ${art ? "overflow-y-auto side:col-start-2 side:justify-center-safe" : ""}`}>{children}</div>
+     </div>
+--- a/src/ui/nav.tsx
++++ b/src/ui/nav.tsx
+@@ -23,3 +23,3 @@ export const clear = (n: Nav, t = n.tab): Nav => put(put(n, n.tab, []), t, []);
+ export const press = (n: Nav, t: number): Nav => (t === n.tab ? put(n, t, []) : { ...n, tab: t });
+-export const still = (n: Nav, has: (id: number) => boolean): Nav => ({ ...n, open: n.open.map((o) => o.filter((v) => !("id" in v) || v.k === "person" || has(v.id))) });
++export const still = (n: Nav, has: (id: number) => boolean): Nav => ({ ...n, open: n.open.map((o) => o.filter((v) => !("id" in v) || v.k === "person" || v.k === "release" || has(v.id))) });
+ export const placeOf = (v: View | undefined, t: number) => (v ? `${v.k}${"id" in v ? `${v.id}.${v.who ?? ""}` : ""}` : `tab${t}`);

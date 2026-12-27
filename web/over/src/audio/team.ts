@@ -60,7 +60,7 @@ export async function sing(song: number, who: number[][], cast: [number, Singer]
   const tapes = await Promise.all(cast.map(([, o]) => tape(c, `t${song}-${o.voice}`)));
   if (!tapes.some((t) => t)) return plain;
   for (const [n, [id, o]] of cast.entries()) {
-    const t = tapes[n];
+    const t = tapes[n] ?? tapes.find((v) => v);
     if (!t) continue;
     await new Promise((ok) => setTimeout(ok, 20));
     if (gone()) break;

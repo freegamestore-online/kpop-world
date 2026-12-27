@@ -142,8 +142,10 @@ export function solo(song: number, o: Singer, muted: boolean): Solo {
       begin(c, t && render(t, o, song, S.lines, slow, S.lines.map((_, k) => (LEAD + k * 8) * slow), beats(song) * slow + 1));
     }).catch(() => begin(c)).finally(() => clearTimeout(wait));
   }
+  // Once sound has begun, the words wait for it when a call or another app takes it away
+  let ran = false;
   return {
-    beat: () => (!going ? 0 : (c && c.state === "running" ? c.currentTime - t0 : clock() - p0) / spb),
+    beat: () => { ran ||= going && c?.state === "running"; return !going ? 0 : (c && ran ? c.currentTime - t0 : clock() - p0) / spb; },
     stop: () => {
       ended = true;
       if (gain && c) gain.gain.setTargetAtTime(0, c.currentTime, 0.03);
