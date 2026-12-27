@@ -1,0 +1,21 @@
+# How long the recordings may take in one build.
+
+@ scripts/voices.mjs
+
+-VOICE_MINUTES ?? 7)
++VOICE_MINUTES ?? 60)
+
+@ scripts/speech.mjs
+
+-SPEECH_MINUTES ?? 0)
++SPEECH_MINUTES ?? 130)
+
+@ src/ui/SingRoom.tsx
+
+-kind={k === "full" ? "main" : undefined}
++kind={k === "full" && !run ? "main" : undefined}
+
+@ src/ui/kit.tsx
+
+-"truncate text-lg"}`}>{title} <span
++"truncate text-lg tall:line-clamp-2 tall:whitespace-normal"}`}>{title} <span
