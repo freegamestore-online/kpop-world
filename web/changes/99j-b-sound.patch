@@ -1,0 +1,130 @@
+--- a/src/audio/synth.ts
++++ b/src/audio/synth.ts
+@@ -3,0 +4 @@ import { TRACKS } from "../game/tracks.ts";
++import { type Band, type Cast, demoCast, gather, recorded, HEAD, mark, turns } from "./band.ts";
+@@ -5 +6 @@ import { singLine, tape, taped } from "./record.ts";
+-import { RATE as VOICE_RATE } from "./voice.ts";
++import { index, RATE as VOICE_RATE, tape as own } from "./tape.ts";
+@@ -33 +34 @@ export type Sung = { key: number; voice?: Float32Array<ArrayBuffer>; notes: [num
+-type Opt = { muted: boolean; what: What; low?: boolean; loop?: boolean; sung?: Sung; /** Who sings from this beat on: a number that picks one of the voices. */ who?: (beat: number) => number };
++type Opt = { muted: boolean; what: What; low?: boolean; loop?: boolean; sung?: Sung; /** The group itself: a producers' song in the members' own voices. */ cast?: Cast; /** Their lines, when they are ready before the music. */ band?: Band; /** Voices over soft chords and a click, as heard in the studio. */ dry?: boolean; /** Who sings from this beat on: a number that picks one of the voices. */ who?: (beat: number) => number };
+@@ -82 +83 @@ function osc(c: AudioContext, type: OscillatorType, f: number, t: number, len: n
+-function noise(c: AudioContext, t: number, len: number, type: BiquadFilterType, f: number, peak: number) {
++function noise(c: AudioContext, t: number, len: number, type: BiquadFilterType, f: number, peak: number, out: AudioNode = bus) {
+@@ -88 +89 @@ function noise(c: AudioContext, t: number, len: number, type: BiquadFilterType,
+-  n.connect(q).connect(env(c, t, peak, 0.001, len));
++  n.connect(q).connect(env(c, t, peak, 0.001, len, out));
+@@ -92,2 +93,3 @@ function noise(c: AudioContext, t: number, len: number, type: BiquadFilterType,
+-function drum(c: AudioContext, row: number, t: number, g: number) {
+-  if (row === 0) osc(c, "sine", g === 1 || g === 4 ? 120 : 150, t, 0.28, env(c, t, 0.95, 0.002, g === 1 ? 0.42 : 0.24), 42);
++/** 0 kick, 1 snare, 2 hat, 3 clap. */
++export function drum(c: AudioContext, row: number, t: number, g: number, out: AudioNode = bus) {
++  if (row === 0) osc(c, "sine", g === 1 || g === 4 ? 120 : 150, t, 0.28, env(c, t, 0.95, 0.002, g === 1 ? 0.42 : 0.24, out), 42);
+@@ -95,4 +97,4 @@ function drum(c: AudioContext, row: number, t: number, g: number) {
+-    noise(c, t, 0.16, "highpass", 1500, 0.42);
+-    osc(c, "triangle", 210, t, 0.1, env(c, t, 0.32, 0.001, 0.1), 140);
+-  } else if (row === 2) noise(c, t, 0.045, "highpass", 8200, 0.17);
+-  else for (const d of [0, 0.012, 0.024]) noise(c, t + d, 0.09, "bandpass", 1700, 0.24);
++    noise(c, t, 0.16, "highpass", 1500, 0.42, out);
++    osc(c, "triangle", 210, t, 0.1, env(c, t, 0.32, 0.001, 0.1, out), 140);
++  } else if (row === 2) noise(c, t, 0.045, "highpass", 8200, 0.17, out);
++  else for (const d of [0, 0.012, 0.024]) noise(c, t + d, 0.09, "bandpass", 1700, 0.24, out);
+@@ -187 +189,4 @@ export function play(song: Song, o: Opt): Player {
+-  const key = o.sung?.key ?? (track ? 55 + ((track.k + (boys ? -7 : 0) - 55 + 48) % 12) : 57 + ([...song.title].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 6));
++  // The group's own voices come one by one, once everyone has recorded this song
++  const cast = o.cast?.length ? o.cast : track ? demoCast(song.track!, boys) : [];
++  const plan = track && (o.band || recorded(song.track!, cast)) ? turns(song, list, cast) : [];
++  const key = o.sung?.key ?? (track ? 55 + ((track.k + (plan.length ? (cast[0]![1].boy ? -5 : 0) : boys ? -7 : 0) - 55 + 48) % 12) : 57 + ([...song.title].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 6));
+@@ -192 +197 @@ export function play(song: Song, o: Opt): Player {
+-  let voices = c && track ? taped(song.track!, boys) : undefined;
++  let voices = c && track && !plan.length ? taped(song.track!, boys) : undefined;
+@@ -195 +200,3 @@ export function play(song: Song, o: Opt): Player {
+-  const voice = (line: number, chorus: boolean, beat: number, t: number, late = 0) => {
++  const ours: Band = o.band ?? new Map();
++  let alone = plan.length > 0;
++  const open = () => {
+@@ -205,0 +213,29 @@ export function play(song: Song, o: Opt): Player {
++    return hall;
++  };
++  /** One line by the group, or false while it is still being made. */
++  const members = (beat: number, t: number, late = 0): boolean => {
++    const turn = plan.find((x) => x.beat === beat);
++    const lead = turn && ours.get(mark(turn.line, turn.ids[0]!));
++    if (!turn || !lead) return false;
++    turn.ids.forEach((id, k) => {
++      const b = ours.get(mark(turn.line, id));
++      if (!b) return;
++      const n = c!.createBufferSource();
++      n.buffer = b;
++      const g = c!.createGain();
++      g.gain.value = k ? 0.5 : 1.25;
++      n.connect(g);
++      if ("createStereoPanner" in c!) {
++        const p = c!.createStereoPanner();
++        p.pan.value = k ? (k === 1 ? -0.55 : 0.55) : 0;
++        g.connect(p).connect(open());
++      } else g.connect(open());
++      const from = t - HEAD + late;
++      n.start(Math.max(c!.currentTime, from), late + Math.max(0, c!.currentTime - from));
++      singing.add(n);
++      n.onended = () => singing.delete(n);
++    });
++    return true;
++  };
++  const voice = (line: number, chorus: boolean, beat: number, t: number, late = 0) => {
++    const hall = open();
+@@ -226 +262,3 @@ export function play(song: Song, o: Opt): Player {
+-    if (s.kind === "end") {
++    if (o.dry) {
++      if (st % 4 === 0 && s.kind !== "end") noise(c2, t, 0.03, "highpass", 7000, st ? 0.05 : 0.09);
++    } else if (s.kind === "end") {
+@@ -248,2 +286,2 @@ export function play(song: Song, o: Opt): Player {
+-    if (s.kind !== "intro" && s.kind !== "end" && bass.includes(st)) osc(c2, song.genre === 2 ? "square" : "triangle", hz(root - 24 + (song.genre === 2 && st % 4 === 2 ? 12 : 0)), t, step * 2.6, env(c2, t, song.genre === 2 ? 0.13 : 0.42, 0.006, step * (song.genre === 1 ? 7 : 2.8)));
+-    if (full && song.genre !== 5 && st % 4 === 2) osc(c2, "square", hz(fifth + 12), t, 0.09, env(c2, t, 0.022, 0.003, 0.09));
++    if (s.kind !== "intro" && s.kind !== "end" && !o.dry && bass.includes(st)) osc(c2, song.genre === 2 ? "square" : "triangle", hz(root - 24 + (song.genre === 2 && st % 4 === 2 ? 12 : 0)), t, step * 2.6, env(c2, t, song.genre === 2 ? 0.13 : 0.42, 0.006, step * (song.genre === 1 ? 7 : 2.8)));
++    if (full && !o.dry && song.genre !== 5 && st % 4 === 2) osc(c2, "square", hz(fifth + 12), t, 0.09, env(c2, t, 0.022, 0.003, 0.09));
+@@ -253 +291 @@ export function play(song: Song, o: Opt): Player {
+-      if ((full || build) && song.genre !== 5 && song.genre !== 4 ? st % 2 === 0 : st % 4 === 0) osc(c2, song.genre === 2 ? "square" : "triangle", hz(up[[0, 2, 1, 3, 2, 1, 3, 2][(st / 2) % 8]!]! + 12), t, 0.16, env(c2, t, (song.genre === 2 ? 0.018 : 0.04) * (full ? 1.3 : 0.8), 0.004, 0.18));
++      if (o.dry) { /* Nothing but the chords. */ } else if ((full || build) && song.genre !== 5 && song.genre !== 4 ? st % 2 === 0 : st % 4 === 0) osc(c2, song.genre === 2 ? "square" : "triangle", hz(up[[0, 2, 1, 3, 2, 1, 3, 2][(st / 2) % 8]!]! + 12), t, 0.16, env(c2, t, (song.genre === 2 ? 0.018 : 0.04) * (full ? 1.3 : 0.8), 0.004, 0.18));
+@@ -255 +293 @@ export function play(song: Song, o: Opt): Player {
+-      if (build && st === 0 && bar === s.bars - 1) rise(c2, t, spb * 4);
++      if (build && !o.dry && st === 0 && bar === s.bars - 1) rise(c2, t, spb * 4);
+@@ -257 +295,2 @@ export function play(song: Song, o: Opt): Player {
+-      if (line >= 0 && voices) voice(line, full, b, t);
++      if (line >= 0 && alone && members(b, t)) { /* The group sings it. */ }
++      else if (line >= 0 && voices && !alone) voice(line, full, b, t);
+@@ -301 +340 @@ export function play(song: Song, o: Opt): Player {
+-      loud.gain.value = 2.4;
++      loud.gain.value = 3.6;
+@@ -314 +353,2 @@ export function play(song: Song, o: Opt): Player {
+-  if (c && track && !voices) void tape(c, song.track!, boys).then((v) => { if (now === me) voices = v; });
++  if (c && plan.length && !o.band) void gather(c, song, plan, cast, () => now !== me, ours).then((v) => { if (!v) alone = false; });
++  if (c && track && !voices && !alone) void tape(c, song.track!, boys).then((v) => { if (now === me) voices = v; });
+@@ -346 +386,11 @@ export async function voiced(song: Song, low: boolean): Promise<boolean> {
+-  return !!c && !!(await tape(c, song.track!, song.low ?? low));
++  if (!c) return false;
++  await index();
++  const boys = song.low ?? low;
++  const three = await Promise.all(demoCast(song.track!, boys).map(([, o]) => own(c, `p${song.track}-${o.voice}`)));
++  return three.every(Boolean) || !!(await tape(c, song.track!, boys));
++}
++/** Makes the group's own lines before the music starts. Gives nothing when their voices can't be loaded. */
++export async function warm(song: Song, what: What, cast: Cast, gone: () => boolean): Promise<Band | undefined> {
++  const c = song.track === undefined ? undefined : wake();
++  await index();
++  return c && recorded(song.track!, cast) ? gather(c, song, turns(song, sections(what), cast), cast, gone).catch(() => undefined) : undefined;
+--- a/src/game/clips.ts
++++ b/src/game/clips.ts
+@@ -22,0 +23 @@ export const KINDS: { n: string; d: string; solo: boolean; k: 0 | 1 | 3; lines:
++  { n: "Recording video", d: "The group practises at the studio microphones", solo: false, k: 0, lines: ["In the studio with {group}", "Recording {song}, headphones on", "How {song} is made"] },
+--- a/src/game/core.ts
++++ b/src/game/core.ts
+@@ -16,0 +17,2 @@ export type Song = {
++  /** How well verse, chorus and rap were recorded in the studio. 0 is not yet. */
++  rec?: [number, number, number];
+@@ -50 +52 @@ export type State = {
+-  show?: Show; hall?: Hall; /** The audition just finished, which can be opened again until the show starts. */ before?: Queue & { ids: number[]; paid?: number }; /** Everyone who ever stood in the audition room. */ met?: string[]; /** What they looked like, so that new people look new too. */ faces?: string[]; /** Which changes an old save has been through. */ tidy?: number; last?: boolean; /** How you look in the practice room mirrors. */ me?: number; audition: Idol[]; bonds: Record<string, number>; seen: Record<string, true>; rooms: number[]; chart: Row[]; news: string[]; goals: number[]; over?: boolean; helped: number;
++  show?: Show; hall?: Hall; /** The audition just finished, which can be opened again until the show starts. */ before?: Queue & { ids: number[]; paid?: number }; /** Everyone who ever stood in the audition room. */ met?: string[]; /** What they looked like, so that new people look new too. */ faces?: string[]; /** Which changes an old save has been through. */ tidy?: number; last?: boolean; /** How you look in the practice room mirrors. */ me?: number; audition: Idol[]; bonds: Record<string, number>; seen: Record<string, true>; rooms: number[]; chart: Row[]; news: string[]; /** This week's board meeting: the ideas, and what you said. */ board?: import("./board.ts").Board; goals: number[]; over?: boolean; helped: number;
+@@ -96 +98 @@ export function begin(company: string, seed: number, boys = false): State {
+-  s.tidy = 3;
++  s.tidy = 4;
