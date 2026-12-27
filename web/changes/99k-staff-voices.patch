@@ -1,0 +1,24 @@
+--- a/scripts/speakers.json
++++ b/scripts/speakers.json
+@@ -24 +24,7 @@
+-  {"mix": [[41, 0.5], [51, 0.3], [14, 0.2]], "young": 112, "speed": 96, "pitch": 215}
++  {"mix": [[41, 0.5], [51, 0.3], [14, 0.2]], "young": 112, "speed": 96, "pitch": 215},
++  {"mix": [[3, 0.5], [9, 0.5]], "young": 100, "speed": 100, "pitch": 208},
++  {"mix": [[12, 0.5], [14, 0.5]], "young": 100, "speed": 98, "pitch": 118},
++  {"mix": [[21, 0.6], [5, 0.4]], "young": 100, "speed": 98, "pitch": 192},
++  {"mix": [[3, 0.6], [45, 0.4]], "young": 100, "speed": 102, "pitch": 222},
++  {"mix": [[13, 0.6], [49, 0.4]], "young": 100, "speed": 102, "pitch": 132},
++  {"mix": [[7, 0.7], [46, 0.3]], "young": 100, "speed": 104, "pitch": 214}
+--- a/scripts/voices.mjs
++++ b/scripts/voices.mjs
+@@ -13 +13 @@
+-const MINUTES = Number(process.env.VOICE_MINUTES ?? 75);
++const MINUTES = Number(process.env.VOICE_MINUTES ?? 4);
+@@ -29 +29 @@ const people = (speakers) => speakers.flatMap((s, v) => {
+-  if (v > 13 && v < 17) return [];
++  if ((v > 13 && v < 17) || v > 22) return [];
+--- a/scripts/speech.py
++++ b/scripts/speech.py
+@@ -16 +16 @@ RATE, GAP = 24000, 0.3
+-WORDS = {'a': 'ɐ', 'the': 'ðə', 'to': 'tə', 'adverts': 'ˈædvˌɜɹts', "children's": 'ʧˈɪldɹənz', 'cameras': 'kˈæmɹəz', 'videos': 'vˈɪdiOz', "school's": 'skˈulz',
++WORDS = {'trainees': 'tɹˌAnˈiz', 'wants': 'wˈɑnts', 'outfits': 'ˈWtfˌɪts', 'a': 'ɐ', 'the': 'ðə', 'to': 'tə', 'adverts': 'ˈædvˌɜɹts', "children's": 'ʧˈɪldɹənz', 'cameras': 'kˈæmɹəz', 'videos': 'vˈɪdiOz', "school's": 'skˈulz',
