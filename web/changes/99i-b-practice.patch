@@ -1,0 +1,142 @@
+--- a/src/ui/Practice.tsx
++++ b/src/ui/Practice.tsx
+@@ -5 +5 @@ import { idle, singing, walk } from "../art/pose.ts";
+-import { aside as makeWay, type Body, dressed, type Eye, type Hit, type Lane, NEAR, practice, seat, settle, sit, toward, YOU } from "../art/practice.ts";
++import { aside as makeWay, type Body, clearOf, dressed, type Eye, type Hit, type Lane, NEAR, practice, seat, settle, sit, stand, toward, YOU } from "../art/practice.ts";
+@@ -7 +7,2 @@ import { lines, plan, troupe } from "../art/troupe.ts";
+-import { place, singer, solo, TUNES } from "../audio/sing.ts";
++import { castOf } from "../audio/band.ts";
++import { LEAD, place, singer, solo, TUNES } from "../audio/sing.ts";
+@@ -12,0 +14 @@ import { Louder } from "./Turn.tsx";
++import { PACE, SPIN, still, type Stick, Walk } from "./Walk.tsx";
+@@ -18,2 +19,0 @@ const turnTo = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b -
+-/** Where people stand about when nothing is going on. */
+-const stand = (k: number, n: number) => ({ x: ((k % 4) - (Math.min(4, n - Math.floor(k / 4) * 4) - 1) / 2) * 1.35 - 0.4, z: 4.9 - Math.floor(k / 4) * 1.35 + (k % 2) * 0.35 });
+@@ -37,2 +37,4 @@ export function Cover({ g }: { g: Group }) {
+-export function Practice({ id }: { id: number }) {
+-  const { s, act, back, muted } = useGame();
++export const Singing = ({ id }: { id: number }) => <Practice id={id} sing />;
++/** The dance room, or with `sing` the singing room: practise in front of you, walk about, talk and give feedback. */
++export function Practice({ id, sing = false }: { id: number; sing?: boolean }) {
++  const { s, act, back, muted, go } = useGame();
+@@ -55 +57,2 @@ export function Practice({ id }: { id: number }) {
+-  const stick = useRef({ x: 0, y: 0 });
++  const stick = useRef<Stick>(still());
++  const pace = useRef({ x: 0, z: 0, stuck: 0, clear: 0 });
+@@ -59 +61,0 @@ export function Practice({ id }: { id: number }) {
+-  const [knob, setKnob] = useState({ x: 0, y: 0 });
+@@ -81 +83 @@ export function Practice({ id }: { id: number }) {
+-      const p = play(song, { muted, what: true, low: !!present(now.current.s, now.current.g!)[0]?.man });
++      const p = play(song, { muted, what: true, cast: castOf(present(now.current.s, now.current.g!)), low: !!present(now.current.s, now.current.g!)[0]?.man });
+@@ -104 +106 @@ export function Practice({ id }: { id: number }) {
+-        if (p.beat() < 17.4) return;
++        if (p.beat() < LEAD + 16.4) return;
+@@ -138 +140,2 @@ export function Practice({ id }: { id: number }) {
+-  const faults = openFaults(s, g);
++  const faults = openFaults(s, g).filter((f) => (f.kind > 4) === sing);
++  const next = openFaults(s, g).length - faults.length;
+@@ -170 +173 @@ export function Practice({ id }: { id: number }) {
+-    const r = act((d) => tell(d, d.groups.find((q) => q.id === id)!, i.id, kind));
++    const r = act((d) => tell(d, d.groups.find((q) => q.id === id)!, i.id, kind, sing));
+@@ -199 +202,2 @@ export function Practice({ id }: { id: number }) {
+-    if (!at || run) lane.current = undefined;
++    if ((!at && lane.current?.id !== -1) || run) lane.current = undefined;
++    if (lane.current?.id === -1 && t > pace.current.clear) lane.current = undefined;
+@@ -204,2 +208,2 @@ export function Practice({ id }: { id: number }) {
+-      const own = calls ? stand(k++, up.length) : { x: 0, z: 0 };
+-      const to = calls ? (singerNow?.id === q.id ? { x: 0, z: 2.75 } : { x: own.x + 0.4, z: own.z + 1.5 }) : low ? seat(sat++) : d ? { x: (-d.x / 400) * 1.75 / wide, z: Math.max(1, Math.min(4.3, 2.7 - (d.z / 400) * 1.2)) } : lane.current && lane.current.id !== q.id ? makeWay(stand(k++, up.length), lane.current) : stand(k++, up.length);
++      const own = low || d ? { x: 0, z: 0 } : stand(k++);
++      const to = calls ? (singerNow?.id === q.id ? { x: 0, z: 2.75 } : { x: own.x + Math.sign(own.x) * 0.3, z: Math.min(6.4, own.z + 0.7) }) : low ? seat(sat++) : d ? { x: (-d.x / 400) * 1.75 / wide, z: Math.max(1, Math.min(4.3, 2.7 - (d.z / 400) * 1.2)) } : clearOf(lane.current && lane.current.id !== q.id ? makeWay(own, lane.current) : own, you);
+@@ -221 +225 @@ export function Practice({ id }: { id: number }) {
+-        const go = Math.min(far, dt * (low ? 1.2 : 1.9));
++        const go = Math.min(far, dt * (low ? 1.2 : lane.current?.id === -1 ? 3.6 : 1.9));
+@@ -245 +249 @@ export function Practice({ id }: { id: number }) {
+-      return { d: dressed({ ...lookOf(q, e.fits[q.id] ?? q.fit) }), x: v.x, z: v.z, face: v.face, pose, mood, tag: q.n, low: v.low };
++      return { d: dressed(lookOf(q, { ...(e.fits[q.id] ?? q.fit), acc: q.fit.acc }), v.low), x: v.x, z: v.z, face: v.face, pose, mood, tag: q.n, low: v.low };
+@@ -251 +255 @@ export function Practice({ id }: { id: number }) {
+-    you.yaw += (on("arrowright", "e") - on("arrowleft", "q")) * dt * 1.9;
++    you.yaw += (stick.current.turn + on("arrowright", "e") - on("arrowleft", "q")) * dt * SPIN;
+@@ -253,5 +257,12 @@ export function Practice({ id }: { id: number }) {
+-    let walks = Math.hypot(ahead, side) > 0.08;
+-    if (walks) {
+-      const f = (Math.min(1, Math.hypot(ahead, side)) / Math.hypot(ahead, side)) * 2 * dt;
+-      you.x += (Math.sin(you.yaw) * ahead + Math.cos(you.yaw) * side) * f;
+-      you.z += (Math.cos(you.yaw) * ahead - Math.sin(you.yaw) * side) * f;
++    const far = Math.hypot(ahead, side);
++    const from = { x: you.x, z: you.z };
++    const [ux, uz] = far > 0.08 ? [(Math.sin(you.yaw) * ahead + Math.cos(you.yaw) * side) / far, (Math.cos(you.yaw) * ahead - Math.sin(you.yaw) * side) / far] : [0, 0];
++    // Off and stopping without a jerk
++    const v = pace.current;
++    const soft = 1 - Math.exp(-dt * 14);
++    v.x += (ux * PACE - v.x) * soft;
++    v.z += (uz * PACE - v.z) * soft;
++    let walks = far > 0.08;
++    if (walks || Math.hypot(v.x, v.z) > 0.15) {
++      you.x += v.x * dt;
++      you.z += v.z * dt;
+@@ -265 +276 @@ export function Practice({ id }: { id: number }) {
+-        Object.assign(you, toward(you, gx, gz, Math.min(far - until, dt * 2.4), bodies.filter((q) => q.d.id !== target.id)));
++        Object.assign(you, toward(you, gx, gz, Math.min(far - until, dt * PACE), bodies.filter((q) => q.d.id !== target.id)));
+@@ -273,0 +285,6 @@ export function Practice({ id }: { id: number }) {
++    // Keep walking at people who stand in your way, and they step aside
++    v.stuck = far > 0.08 && !run && (me.x - from.x) * ux + (me.z - from.z) * uz < PACE * dt * 0.4 ? v.stuck + dt : 0;
++    if (v.stuck > 0.22) {
++      lane.current = { id: -1, x: from.x, z: from.z, tx: from.x + ux * 3, tz: from.z + uz * 3 };
++      v.clear = t + 1.5;
++    }
+@@ -275 +292 @@ export function Practice({ id }: { id: number }) {
+-    hits.current = practice(x, w, h, dpr, t, me, bodies, { c1: g.c1, c2: g.c2, name: g.name, me: mirror, pick: at || singerNow?.id });
++    hits.current = practice(x, w, h, dpr, t, me, bodies, { c1: g.c1, c2: g.c2, name: g.name, me: mirror, sing, pick: at || singerNow?.id });
+@@ -283,11 +299,0 @@ export function Practice({ id }: { id: number }) {
+-  const pad = (ev: React.PointerEvent, end = false) => {
+-    if (!end && ev.type !== "pointerdown" && !ev.currentTarget.hasPointerCapture(ev.pointerId)) return;
+-    if (ev.type === "pointerdown") ev.currentTarget.setPointerCapture(ev.pointerId);
+-    const r = ev.currentTarget.getBoundingClientRect();
+-    let [px, py] = end ? [0, 0] : [(ev.clientX - r.left - r.width / 2) / 34, (ev.clientY - r.top - r.height / 2) / 34];
+-    const l = Math.max(1, Math.hypot(px, py));
+-    [px, py] = [px / l, py / l];
+-    stick.current = { x: px, y: py };
+-    if (!end) goal.current = undefined;
+-    setKnob({ x: px, y: py });
+-  };
+@@ -296,2 +302,2 @@ export function Practice({ id }: { id: number }) {
+-  const first = rehearsal(s, g).runs === 0 && !rehearsal(s, g).heard;
+-  const kiwi = hint || (out ? `${e.song.title} is out. You can still practise it, and the next song starts with a new era.` : first ? "Watch a practice first. The one in the middle has their own part. Look for someone at the side who doesn't match the others." : faults.length ? "Practise again and look for what is still off." : "Everyone is ready for the stage.");
++  const first = !(rehearsal(s, g).heard & (sing ? 2 : 1));
++  const kiwi = hint || (out ? `${e.song.title} is out. You can still practise it, and the next song starts with a new era.` : first ? sing ? "Hear them sing first. One after another steps up to you. Listen for a voice that goes off the tune, or someone who sings to the floor." : "Watch a practice first. The one in the middle has their own part. Look for someone at the side who doesn't match the others." : faults.length ? sing ? "Hear them again and listen for what is still off." : "Practise again and look for what is still off." : next ? `All good in here. There is more to fix in the ${sing ? "dance" : "singing"} room.` : "Everyone is ready for the stage.");
+@@ -301 +307 @@ export function Practice({ id }: { id: number }) {
+-      title={i ? `${i.n}, ${i.age}` : "Practice room"}
++      title={i ? `${i.n}, ${i.age}` : sing ? "Singing room" : "Dance room"}
+@@ -307 +313 @@ export function Practice({ id }: { id: number }) {
+-          <Art live label={`The practice room, through your own eyes. ${here.map((q) => q.n).join(", ")} ${here.length > 1 ? "are" : "is"} here.`} draw={draw} />
++          <Art live label={`The ${sing ? "singing" : "dance"} room, through your own eyes. ${here.map((q) => q.n).join(", ")} ${here.length > 1 ? "are" : "is"} here.`} draw={draw} />
+@@ -309,4 +315 @@ export function Practice({ id }: { id: number }) {
+-          <div aria-label="Walk: push in the direction you want to go" role="img" className="absolute bottom-2 left-2 grid size-24 touch-none place-items-center rounded-full border-2 border-white/80 bg-white/35" onPointerDown={pad} onPointerMove={pad} onPointerUp={(v) => pad(v, true)} onPointerCancel={(v) => pad(v, true)}>
+-            {/* dynamic: the knob follows your thumb */}
+-            <span className="block size-11 rounded-full border-2 border-white bg-btn/80 shadow" style={{ transform: `translate(${knob.x * 24}px, ${knob.y * 24}px)` }} />
+-          </div>
++          <Walk stick={stick} onMove={() => { goal.current = undefined; }} />
+@@ -314 +317 @@ export function Practice({ id }: { id: number }) {
+-          <Louder step={run ? (run.kind === 2 ? 1 : 2) : 0} />
++          <Louder step={run ? (run.kind === 2 ? 1 : 2) : 0} at="top-11 left-2" />
+@@ -320 +323 @@ export function Practice({ id }: { id: number }) {
+-          {l.w.map((v, n) => <span key={n} className={n === word.at ? "text-accent underline" : n < word.at ? "" : "text-muted"}>{v.endsWith("-") ? v.slice(0, -1) : `${v} `}</span>)}
++          {l.w.map((v, n) => <span key={n} className={n === word.at ? "text-accent underline" : n < word.at ? "" : "text-muted"}>{`${v} `}</span>)}
+@@ -339,3 +342,3 @@ export function Practice({ id }: { id: number }) {
+-            <div className="grid grid-cols-3 gap-1.5">
+-              {[1, 2, 3, 4, 5, 6].map((k) => <Btn key={k} className="px-1! text-xs!" onClick={() => note(k)}>{NOTES[k]}</Btn>)}
+-              <Btn kind="main" className="col-span-3" onClick={() => note(0)}>That was really good!</Btn>
++            <div className="grid grid-cols-2 gap-1.5">
++              {(sing ? [5, 6] : [1, 2, 3, 4]).map((k) => <Btn key={k} className={sing ? "" : "px-1! text-sm!"} onClick={() => note(k)}>{NOTES[k]}</Btn>)}
++              <Btn kind="main" className="col-span-2" onClick={() => note(0)}>That was really good!</Btn>
+@@ -362,2 +365,5 @@ export function Practice({ id }: { id: number }) {
+-                <Btn kind="main" off={!up.length} onClick={() => start(1)}>Dance practice</Btn>
+-                <Btn kind="main" off={!up.length} onClick={() => start(2)}>Singing practice</Btn>
++                <Btn kind="main" off={!up.length} onClick={() => start(sing ? 2 : 1)}>{sing ? "Hear them sing" : "Watch the dance"}</Btn>
++                <Btn className="relative" onClick={() => { hush(); go({ k: sing ? "practice" : "sing", id }, true); }}>
++                  {sing ? "To the dance room" : "To the singing room"}
++                  {next && !out ? <span className="absolute -top-1 -right-1 min-w-5 rounded-full bg-accent px-1 text-xs text-paper">{next}</span> : null}
++                </Btn>
+@@ -365 +371 @@ export function Practice({ id }: { id: number }) {
+-              {undecided(g) ? null : <Pick label="You, in the mirror" value={`Look ${(s.me ?? 0) + 1} of ${YOU.length}`} onStep={(d) => act((v) => { v.me = step(v.me ?? 0, d, YOU.length); })} />}
++              {undecided(g) || sing ? null : <Pick label="You, in the mirror" value={`Look ${(s.me ?? 0) + 1} of ${YOU.length}`} onStep={(d) => act((v) => { v.me = step(v.me ?? 0, d, YOU.length); })} />}
