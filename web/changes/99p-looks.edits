@@ -1,0 +1,1316 @@
+# Small exact replacements, put in last: the - text stands in that file exactly once and becomes the + text.
+
+@ src/App.tsx
+
+-pages.tsx";
+-import {
++pages.tsx";
++import { SoundCheck } from "./ui/SoundCheck.tsx";
++import {
+
+-.
+-              </p>
+-              <
++.
++              </p>
++              <SoundCheck />
++              <
+
+@ src/art/gl.ts
+
+-);}
+-${DETAIL
++);}
++// A few thin lighter strands, that start a little below the parting
++float streak(){float q=(atan(R.x,R.z)+3.1416)*2.2+Y.z*3.,n=floor(q);float w=abs(fract(q)-.3-.4*h2(vec2(n,Y.z)));return smoothstep(.13,.05,w)*step(.4,h2(vec2(n+7.,Y.z)))*smoothstep(.185,.08,R.y);}
++${DETAIL
+
+-(P.w,ax)
++(P.w-(P.w<.125?.075*(.86-R.y):0.),ax)
+
+-0.);
+-  vec3
++0.); if(Y.z>0.) b=mix(b,C3,.9*streak());
++  vec3
+
+-rgb; if(
++rgb; if(K>8.5) c*=.80+.24*d; else if(
+
+-e" || name === "pleats"
++e"
+
+-;
+-  }
+-  picture
++;
++  }
++  has(name: string) { return this.tex.has(name); }
++  picture
+
+@ src/art/hall.ts
+
+-import { budgie
++import { doorway, keys, vocal } from "./vocal.ts";
++import { budgie
+
+-string }) {
+-  c
++string; /** The vocal room: people come and go through the same door, and you sit at the piano. It says how hard the last note was. */ sings?: number }) {
++  const small = o.sings !== undefined;
++  c
+
+-`hall ${o.c}`, w, h, (y) => scene(y, w, h, o.c), 0, fine);
+-  x
++`${small ? "vocal" : "hall"} ${o.c}`, w, h, (y) => (small ? vocal : scene)(y, w, h, o.c), 0, fine);
++  // One person leaves before the next comes in
++  const leaves = small && !!o.gone && o.walk < 0.5;
++  const step = leaves ? 1 - o.walk * 2 : small && o.gone ? o.walk * 2 - 1 : o.walk;
++  if (small) doorway(x, w, h, o.c, (o.gone || o.now) && step < 0.45 ? Math.min(1, step * 8, (0.45 - step) * 6) : 0);
++  x
+
+-if (o.gone
++if (leaves) {
++    const u = ease(step);
++    add(o.gone!, w * (0.09 + u * 0.41), h * (0.63 + u * 0.335), 0.42 + u * 0.58, walk(t, -138), "smile");
++  }
++  if (!small && o.gone
+
+-now) {
+-    const u = e
++now && !leaves) {
++    const u = small ? ease(Math.max(0, step)) : e
+
+-h);
+-  if
++h);
++  if (small) return keys(x, w, h, o.c, t, o.sings!);
++  if
+
+@ src/art/look.ts
+
+-tipC: string; shadow: string
++tipC: string; hiC?: string; shadow: string
+
+-= {
+-  hair
++= {
++  /** A few thin lighter streaks in the hair, the colour of the shoes, and the paper pinned on for the survival show. */
++  hiC?: string; shoeC?: string; tag?: { n: string; no: number };
++  hair
+
+-braids",
+-];
+-e
++braids", "Full fringe and waves", "Airy fringe and waves", "Shoulder length", "High ponytail", "Fringe and ponytail", "Fringe and braids", "Shoulder waves",
++];
++e
+
+-top"];
+-export
++top", "Half-and-half top", "Raglan top", "Slash top"];
++export
+
+-skirt"];
+-export
++skirt", "Baggy jeans", "Baggy trousers", "Striped baggy trousers"];
++/** Skirts are out of the wardrobe. Their places in the list stay, so that saved clothes keep meaning the same, and what comes instead is long and loose. */
++export
+
+-9];
+-export
++9];
++export const noSkirt = <F extends { bottom: number }>(f: F): F => (SKIRTS.includes(f.bottom) ? { ...f, bottom: f.bottom === 2 ? 6 : f.bottom === 3 ? 7 : 11 } : f);
++export
+
+@ src/art/people.ts
+
+-import { SKINS
++import { noSkirt, SKINS
+
+-look.ts";
+-import { type
++look.ts";
++import { paper } from "./paper.ts";
++import { type
+
+-5 },
+-  8:
++5 },
++  16: { locks: [["vic", ["fringe"]], ["shino", ["side", "cap", "long"], [0.013, 30], 0.02]], tip: -0.28 },
++  17: { locks: [["twin", ["fringe"]], ["shino", ["side", "cap", "long"], [0.014, 40], -0.02]], tip: -0.28 },
++  18: { locks: [["shino", ["fringe", "side", "cap"]], ["shino", ["long"], undefined, 0.02, 0.62]], tip: -0.16 },
++  19: { scalp: true, locks: [["twin", ALL], ["tail", ["all"]]], tip: -0.2 },
++  20: { scalp: true, locks: [["vic", ["fringe", "side", "cap"]], ["tail", ["all"]]], tip: -0.2 },
++  21: { scalp: true, locks: [["vic", ["fringe", "side", "cap"]], ["braid", ["all"]]], tip: -0.25 },
++  22: { locks: [["vic", ["fringe"]], ["shino", ["side", "cap"]], ["shino", ["long"], [0.011, 44], 0.02, 0.62]], tip: -0.16 },
++  8:
+
+-* Over a skirt, h
++* Beside loose trousers, h
+
+-, 21, q.lf), ra: out(q.ra, 21, q.rf), lf: out(q.lf, 18, q.lf), rf: out(q.rf, 18, q.rf) };
+-}
+-f
++, 17, q.lf), ra: out(q.ra, 17, q.rf), lf: out(q.lf, 10, q.lf), rf: out(q.rf, 10, q.rf) };
++}
++const BAGGY: [number, number] = [0.043, 0.84];
++f
+
+-k, fit, id } = f.d;
+-  c
++k, id } = f.d;
++  const fit = noSkirt(f.d.fit);
++  c
+
+-: [2, 3, 9].includes(fit.bottom) ?
++: fit.bottom > 9 ?
+
+-;
+-  const skirt = girl && (fit.bottom === 2 || fit.bottom === 3 || fit.bottom === 9);
+-  /
++;
++  /
+
+-;
+-  const belt = skirt ? waist + 0.03 : waist;
+-  l
++;
++  l
+
+-hem: skirt ? belt - 0.1 : 0 }); }
++hem: 0 }); }
+
+-badge: 4, cuff
++badge: fit.tag ? 0 : 4, cuff
+
+-..crew, c: c2 }); }
+-    e
++..crew, c: fit.tag ? c1 : c2 }); }
++    e
+
+-;
+-    else wear
++;
++    // Two halves, raglan sleeves, and a slanted cut. Every second person wears it the other way round
++    else if (top > 10) wear.push({ ...near, cut: top + 6, pat: 0, more: id % 2, sleeve: wrist - 0.008 }, { ...crew, cut: top + 6, more: id % 2, c3 });
++    else wear
+
+-crew, c: c3
++crew, cut: 12, c3
+
+-: skirt ? belt - 0.1 : 0
++: 0
+
+-: belt, fat
++: waist, fat
+
+-: belt +
++: waist +
+
+-: belt, t
++: waist, t
+
+-;
+-  // A long coat would come through a skirt when they bend, so over one it is cut short
+-  e
++;
++  e
+
+-, ...(skirt ? { hem: waist } : { len: [waist, 2.1] }), open: 0.06, fat: skirt ? 0.009 : 0
++, len: [waist, 2.1], open: 0.06, fat: 0
+
+-;
+-  // Over a skirt, a jacket ends at the waistband
+-  if (skirt && wear[inner]?.hem) wear[inner]!.hem = Math.max(wear[inner]!.hem!, waist + 0.006);
+-  // With a skirt, loose tops stop at the waistband
+-  if (skirt && !stage && (comfy || baggy || top === 0 || top === 1 || top === 5)) { wear[0]!.hem = waist - 0.026; wear[0]!.fat = 0.012; }
+-  c
++;
++  c
+
+-s and skirts t
++s t
+
+-;
+-  if (skirt) {
+-    const band = tucked ? waist + 0.02 : !stage && !comfy ? waist - 0.021 : waist - 0.012;
+-    const print = fit.bottom === 9 ? 3 : fit.pat === 2 ? 1 : fit.pat === 1 ? 2 : stage ? 0 : [1, 2, 0][id % 3]!;
+-    // A pure white skirt would lose its folds under the lights
+-    wear.push({ m: "skirt", tex: "plain", c: luma(low) > 0.88 ? dark(low, 0.1) : low, c2: low === c1 ? c3 : c1, c3: low === c2 ? c3 : c2, topY: band, len: fit.bottom === 3 ? [waist + 0.02, 2.18] : [waist + 0.02, 1.72], fat: 0.004, cut: 13, more: print, cloth: fit.bottom === 3 ? 3 : 0, swing: true });
+-  } else i
++;
++  i
+
+-2 : 0 });
+-  else if
++2 : 0 });
++  // The loose ones: wide from the hip down, over the shoes
++  else if (fit.bottom === 10) wear.push({ ...legs, c: denim, c2, bulk: BAGGY, fat: 0.004, cloth: 2 });
++  else if (fit.bottom === 11) wear.push({ ...legs, c: low, c2, bulk: BAGGY, fat: 0.004 });
++  else if (fit.bottom === 12) wear.push({ ...legs, c: low, c2, c3: low === c1 ? c2 : c1, bulk: BAGGY, fat: 0.004, stripe: 0.124 });
++  else if
+
+-shoeC = sneaker
++shoeC = fit.shoeC ? fit.shoeC : sneaker
+
+-, skirt ? -kneeY : 0
++, 0
+
+-= skirt || shorts ? (fit.bottom === 3 ? kneeY + 0.02 : kneeY + (shorts ? 0.14 : 0.08)) :
++= shorts ? kneeY + 0.14 :
+
+-= skirt || s
++= s
+
+-& (skirt || shorts))
++& shorts)
+
+-layers(0);
+-  if (
++layers(0);
++  // The paper with a name and a number, pinned on top of whatever is worn
++  if (fit.tag) {
++    const on = over ? "jacket" : wear[0]!.m === "fitted" ? "fitted" : wear[0]!.m === "jacket" ? "jacket" : "hoodie";
++    s.set("K", 9);
++    s.set("bulk", 0, 0);
++    s.set("len", 9, 1);
++    s.set("fat", over ? 0.013 : 0.006);
++    s.set("ink", 0);
++    s.set("swing", 0, 0, 0);
++    s.draw(b, `paper-${on}`, null, paper(s, fit.tag));
++  }
++  if (
+
+-));
+-    s.set("Y
++));
++    s.set("C3", ...tone(fit.hiC || hairC));
++    s.set("Y
+
+-: 0, 0, 0)
++: 0, fit.hiC ? 1 + (id % 5) * 0.37 : 0, 0)
+
+-(fit.hair === 3)
++([3, 19, 20].includes(fit.hair))
+
+@ src/art/pose.ts
+
+-}
+-  } else
++}
++  } else if (form === 6) for (let i = 0; i < n; i++) out.push([side(i) * 136, i % 2 ? 34 : 0]);
++  else
+
+@ src/art/soft.ts
+
+-& Z[0]! < 14.5)
++& (Z[0]! < 14.5 || Z[0]! > 16.5))
+
+-C3, 1); }
+-          e
++C3, 1); }
++          else if (cut > 16) {
++            const way = Z[3]! > 0.5 ? -Rx : Rx;
++            if (cut === 17) { if (way > 0) mix(b, C2, 1); if (arm && end) mix(b, C3, 1); }
++            else if (cut === 18) { const e = ax - 0.052 - (Q[1]! - Ry) * 0.52; if (arm || (e > 0 && v > 0.4) || (Ry < X[1]! + 0.028 && v < 0.3)) mix(b, C2, 1); if ((arm && end) || (!arm && v > 0.4 && abs(e) < 0.006)) mix(b, C3, 1); }
++            else { const e = way * 0.9 + (v - 0.52) * (Q[1]! - Q[0]!) * 0.8; if (arm ? way > 0 : e > 0) mix(b, C2, 1); if (arm ? end : abs(e + 0.004) < 0.009) mix(b, C3, 1); }
++          }
++          e
+
+-3]! && Ry
++3]! - (P[3]! < 0.125 ? 0.075 * (0.86 - Ry) : 0) && Ry
+
+-Ry));
+-        /
++Ry));
++        if (Y[2]! > 0) {
++          const q = (Math.atan2(Rx, Rz) + 3.1416) * 2.2 + Y[2]! * 3, n = floor(q);
++          if (h2(n + 7, Y[2]!) >= 0.4) mix(b, C3, 0.9 * smooth(0.13, 0.05, abs(fract(q) - 0.3 - 0.4 * h2(n, Y[2]!))) * smooth(0.185, 0.08, Ry));
++        }
++        /
+
+-;
+-        if (K >
++;
++        if (K > 8.5) { const f = 0.8 + 0.24 * d; tint(c, f, f, f); }
++        else if (K >
+
+@ src/art/stage.ts
+
+-* A posed group picture on a clear background. `top` keeps space free above the heads. */
+-export function lineup(x: C2, cast: Dancer[], w: number, h: number, dpr: number, t = 0, form = 0, mood: Mood = "calm",
++* Where everyone in a group picture stands: their feet, and how big they are. */
++export function places(n: number, w: number, h: number, form = 0,
+
+-{
+-  if (!cast.length) return;
+-  const pos = slots(form, cast.length)
++{
++  const pos = slots(form, n)
+
+-;
+-  const list: Figure[] = pos
+-    .map((p, i) => ({ p
++;
++  return pos.map((p) => ({ deep: p[1], z: s * (1 - p[1] * 0.0006), px: w / 2 + p[0] * s * wide, py: base - p[1] * s * 0.62 }));
++}
++/** A posed group picture on a clear background. `top` keeps space free above the heads. */
++export function lineup(x: C2, cast: Dancer[], w: number, h: number, dpr: number, t = 0, form = 0, mood: Mood = "calm", foot = 0.96, top = 0) {
++  if (!cast.length) return;
++  const list: Figure[] = places(cast.length, w, h, form, foot, top)
++    .map((p, i) => ({ ...p
+
+-.p[1] - a.p[1])
+-    .map(({ p, d, i }) => {
+-      const z = s * (1 - p[1] * 0.0006);
+-      const [px, py] = [w / 2 + p[0] * s * wide, base - p[1] * s * 0.62];
+-      p
++.deep - a.deep)
++    .map(({ d, i, z, px, py }) => {
++      p
+
+@ src/art/tailor.ts
+
+-s, jackets and pleated skirts.
++s and jackets.
+
+-A skirt with real folds, as long as the old one. It follows the legs the way the old one did. */
+-function skirt(old: Piece, folds: number): Piece {
+-  let [top, low] = [-9, 9];
+-  for (let i = 1; i < old.pos.length; i += 3) { top = Math.max(top, old.pos[i]!); low = Math.min(low, old.pos[i]!); }
+-  const rows = 9;
+-  const step = 6;
+-  const cols = folds * step;
++A sheet of paper on the chest. It lies on the cloth under it, and bends with it only a little. */
++function pinned(p: Piece, y0: number, half: number): Piece {
++  const [nx, ny] = [8, 6];
++  const tall = half * 0.72;
+
+-;
+-  for (let r = 0; r <= rows; r++) {
+-    const v = r / rows;
+-    const y = mix(top, low, v);
+-    const out = ease(0, 0.55, v) * 0.45 + v * 0.55;
+-    for (let c = 0; c <= cols; c++) {
+-      const a = (c / cols) * Math.PI * 2;
+-      const f = (c % step) / step;
+-      // Each fold rises slowly and tucks back under the next one
+-      const fold = (f < 0.75 ? f / 0.75 : (1 - f) / 0.25) * mix(0.003, 0.021, v) + Math.sin(a * 3 + 1) * 0.006 * v;
+-      const x = Math.sin(a) * (mix(0.112, 0.212, out) + fold);
+-      const z = Math.cos(a) * (Math.cos(a) > 0 ? mix(0.104, 0.158, out) : mix(0.09, 0.168, out)) + Math.cos(a) * fold + mix(0.012, 0, v);
+-      pos.push(x, y, z);
+-      uv.push(c / step, v);
+-      let [best, far] = [0, 9];
+-      for (let i = 0; i < old.pos.length; i += 3) {
+-        const d = (old.pos[i]! - x) ** 2 + (old.pos[i + 1]! - y) ** 2 * 3 + (old.pos[i + 2]! - z) ** 2;
+-        if (d < far) [best, far] = [i / 3, d];
+-      }
+-      f
++;
++  const front: number[] = [];
++  for (let i = 0; i < p.pos.length / 3; i++) if (p.pos[i * 3 + 2]! > 0.02 && Math.abs(p.pos[i * 3]!) < half + 0.05 && Math.abs(p.pos[i * 3 + 1]! - y0) < tall + 0.05) front.push(i);
++  // Paper is stiff: one smooth curve over the chest, just clear of the highest fold
++  const inside = front.filter((i) => Math.abs(p.pos[i * 3]!) < half + 0.01 && Math.abs(p.pos[i * 3 + 1]! - y0) < tall + 0.01);
++  const at = (i: number) => [p.pos[i * 3]! ** 2, p.pos[i * 3 + 1]! - y0, p.pos[i * 3 + 2]!] as const;
++  const mean = (f: (q: readonly [number, number, number]) => number) => inside.reduce((n, i) => n + f(at(i)), 0) / (inside.length || 1);
++  const [mx, my, mz] = [mean((q) => q[0]), mean((q) => q[1]), mean((q) => q[2])];
++  const round = Math.min(0, mean((q) => (q[0] - mx) * (q[2] - mz)) / (mean((q) => (q[0] - mx) ** 2) || 1));
++  const lean = mean((q) => (q[1] - my) * (q[2] - mz)) / (mean((q) => (q[1] - my) ** 2) || 1);
++  const lift = Math.max(0, ...inside.map((i) => { const q = at(i); return q[2] - (mz + round * (q[0] - mx) + lean * (q[1] - my)); }));
++  // It moves with the middle of the chest, all in one piece
++  const far = (i: number) => Math.hypot(p.pos[i * 3]!, p.pos[i * 3 + 1]! - y0);
++  const near = front.reduce((n, i) => (far(i) < far(n) ? i : n), front[0] ?? 0);
++  for (let r = 0; r <= ny; r++) for (let c = 0; c <= nx; c++) {
++    const [x, y] = [(c / nx - 0.5) * 2 * half, y0 + (0.5 - r / ny) * 2 * tall];
++    pos.push(x, y, mz + round * (x * x - mx) + lean * (y - y0 - my) + lift + 0.002);
++    uv.push(c / nx, r / ny);
++    f
+
+-(old.jnt[best * 4 + k]!); wgt.push(old.wgt[best * 4 + k]!); }
+-      if (r && c) {
+-        const [q, o] = [r * (cols + 1) + c, (r - 1) * (cols + 1) + c];
+-        idx.push(o - 1, q - 1, q, o - 1, q, o);
+-      }
+-    }
+-  }
+-  // Neighbours share their pull, so the cloth bends without corners
+-  const n = pos.length / 3;
+-  const all = Array.from({ length: n }, (_, i) => { const m = new Map<number, number>(); for (let k = 0; k < 4; k++) m.set(jnt[i * 4 + k]!, (m.get(jnt[i * 4 + k]!) ?? 0) + wgt[i * 4 + k]!); return m; });
+-  let now = all;
+-  for (let pass = 0; pass < 6; pass++) now = now.map((m, i) => {
+-    const r = Math.floor(i / (cols + 1)), c = i % (cols + 1) % cols;
+-    const o = new Map<number, number>();
+-    const add = (q: Map<number, number>, w: number) => q.forEach((v, k) => o.set(k, (o.get(k) ?? 0) + v * w));
+-    const g = (rr: number, cc: number) => now[Math.max(0, Math.min(rows, rr)) * (cols + 1) + (cc + cols) % cols]!;
+-    add(m, 0.3); add(g(r, c - 2), 0.25); add(g(r, c + 2), 0.25); add(g(r - 1, c), 0.1); add(g(r + 1, c), 0.1);
+-    return o;
+-  });
+-  now.forEach((m, i) => {
+-    const four = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4);
+-    const sum = four.reduce((q, [, v]) => q + v, 0) || 1;
+-    for (let k = 0; k < 4; k++) { jnt[i * 4 + k] = four[k]?.[0] ?? 0; wgt[i * 4 + k] = Math.round(((four[k]?.[1] ?? 0) / sum) * 255); }
+-  });
+-  const P = new Float32Array(pos), I = new Uint16Array(idx);
++(p.jnt[near * 4 + k]!); wgt.push(p.wgt[near * 4 + k]!); }
++    if (r < ny && c < nx) { const a = r * (nx + 1) + c, b = a + nx + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
++  }
++  const [P, I] = [new Float32Array(pos), new Uint16Array(idx)];
+
+-;
+-}
+-
+-/** New
++;
++}
++/** New
+
+-e, pleats]
++e]
+
+-), get("pleats")]
++)]
+
+-}
+-  if (pleats) out.skirt = skirt(pleats, 22)
++}
++  for (const [n, p] of [["fitted", out.fitted], ["jacket", out.jacket], ["hoodie", hoodie]] as const) if (p) out[`paper-${n}`] = pinned(p, throat - (girl ? 0.158 : 0.17), girl ? 0.062 : 0.07)
+
+-075));
+- return
++075));
++ else if(k>16.){ // idol tops: two halves, raglan sleeves, a slanted cut
++  float side=Z.w>.5?-R.x:R.x; float tone=b.r/max(C1.r,.04);
++  if(k==17.){ b=mix(b,C2*tone,on(-side)); b=mix(b,C3*tone,step(X.x-.022,ax)*sl); b*=1.-.25*edge(R.x,.003)*(1.-sl); }
++  else if(k==18.){ float e=ax-.052-(Q.y-R.y)*.52; b=mix(b,C2*tone,max(sl,on(-e)*step(.4,v))); b=mix(b,C3*tone,max(edge(e,.007)*step(.4,v)*(1.-sl),step(X.x-.024,ax)*sl)); b=mix(b,C2*tone,step(R.y,X.y+.028)*(1.-sl)*step(v,.3)); }
++  else { float e=side*.9+(v-.52)*tall*.8; float in2=arm?step(0.,side):on(-e); b=mix(b,C2*tone,in2); b=mix(b,C3*tone,arm?step(X.x-.022,ax):edge(e+.004,.011)); }
++ }
++ return
+
+@ src/art/troupe.ts
+
+-.36 ? 2 : v < 0.5 ? 1 : v < 0.6 ?
++.34 ? 1 : v < 0.48 ?
+
+-< 0.35) :
++< 0.4) :
+
+-min(4, Math
++min(2, Math
+
+@ src/audio/band.ts
+
+-{ exist, index,
++{ index, near,
+
+-r everyone in this cast has recorded this song.
++r this cast can sing this song: in their own voices, or for now in ones like theirs.
+
+-n exist(cast.map(([, o]) => `
++n cast.every(([, o]) => near(`
+
+@ src/audio/record.ts
+
+-ts";
+-
+-/**
++ts";
++import { decode, load as bring } from "./tape.ts";
++
++/**
+
+-t r = await fetch(root + f[0]);
+-      if (!r.ok) return;
+-      const b = await c.decodeAudioData(await r.arrayBuffer());
+-      const d = b.getChannelData(0);
+-      let i = 0;
+-      while (i < d.length && Math.abs(d[i]!) <= 0.05) i++;
+-      return { b, off: i / b.sampleRate -
++t bytes = await bring(root + f[0]);
++      const x = bytes && (await decode(c, bytes));
++      return x && { b: x.b, off: x.first -
+
+@ src/audio/sing.ts
+
+-boolean): Solo
++boolean, bare = false): Solo
+
+-undefined;
+-  const
++undefined;
++  let loud: GainNode | undefined;
++  let bell: GainNode | undefined;
++  /** The voice, from the start or from where the song is by now. */
++  const join = (c: AudioContext, x: Float32Array<ArrayBuffer>) => {
++    if (!loud || !gain) return;
++    const buf = c.createBuffer(1, x.length, RATE);
++    buf.copyToChannel(x, 0);
++    const v = c.createBufferSource();
++    v.buffer = buf;
++    v.playbackRate.value = o.rate;
++    v.connect(loud);
++    const at = Math.max(t0, c.currentTime + 0.05);
++    v.start(at, (at - t0) * o.rate);
++    made.push(v);
++    bell?.gain.setTargetAtTime(0, at, 0.05);
++    const wet = c.createGain();
++    wet.gain.value = 0.12;
++    const hall = c.createConvolver();
++    hall.buffer = air(c);
++    loud.connect(hall).connect(wet).connect(gain);
++  };
++  const
+
+-;
+-    const loud
++;
++    loud
+
+-;
+-    if (x) {
+-      const buf = c.createBuffer(1, x.length, RATE);
+-      buf.copyToChannel(x, 0);
+-      const v = c.createBufferSource();
+-      v.buffer = buf;
+-      v.playbackRate.value = o.rate;
+-      v.connect(loud);
+-      const wet = c.createGain();
+-      wet.gain.value = 0.12;
+-      const hall = c.createConvolver();
+-      hall.buffer = air(c);
+-      loud.connect(hall).connect(wet).connect(gain);
+-      v.start(t0);
+-      made.push(v);
+-    } else S
++;
++    bell = c.createGain();
++    bell.connect(gain);
++    if (x) join(c, x);
++    else if (!bare) S
+
+-voice: the
++voice yet: the
+
+-(0.08, from
++(0.15, from
+
+-connect(loud);
+-      n
++connect(bell!);
++      n
+
+-));
+-    /
++));
++    if (bare) return;
++    /
+
+-a few seconds, the tune plays on its own rather than leaving silence
+-    c
++a while, the tune starts on its own, and the voice joins in as soon as it is there
++    c
+
+-, 6000);
++, 10000);
+
+-d || going) return;
+-      begin(c, t
++d) return;
++      const x = t
+
+-+ 1));
+-    }
+++ 1);
++      if (!going) begin(c, x);
++      else if (x) join(c, x);
++    }
+
+@ src/audio/synth.ts
+
+-ArrayBuffer>; notes
++ArrayBuffer>; /** Voices that are still on their way: they join in when they are there. */ later?: Promise<Float32Array<ArrayBuffer> | undefined>; notes
+
+-} }
+-let n
++} }
++let meter: AnalyserNode | undefined;
++/** How loud the game is at this moment, 0 for silence. For the sound check. */
++export function level(): number {
++  if (!ctx) return 0;
++  if (!meter) {
++    // It only listens: what you hear doesn't pass through it
++    meter = ctx.createAnalyser();
++    meter.fftSize = 2048;
++    const none = ctx.createGain();
++    none.gain.value = 0;
++    master.connect(meter).connect(none).connect(ctx.destination);
++  }
++  const d = new Float32Array(meter.fftSize);
++  meter.getFloatTimeDomainData(d);
++  return Math.sqrt(d.reduce((a, v) => a + v * v, 0) / d.length);
++}
++let n
+
+-false) {
+-  c
++false, out: AudioNode = bus) {
++  c
+
+-connect(bus);
+-  const
++connect(out);
++  const
+
+-;
+-    if (o.sung?.voice) {
++;
++    const bell = c.createGain();
++    bell.connect(bus);
++    const join = (x: Float32Array<ArrayBuffer>) => {
+
+-, o.sung.voice.
++, x.
+
+-(o.sung.voice,
++(x,
+
+-;
+-      singer.start(t0);
+-    } e
++;
++      const from = Math.max(t0, c.currentTime + 0.05);
++      singer.start(from, from - t0);
++      bell.gain.setTargetAtTime(0, from, 0.05);
++    };
++    if (o.sung?.voice) join(o.sung.voice);
++    e
+
+-, 0.4);
+-    a
++, 0.4, false, bell);
++    if (o.sung && !o.sung.voice) void o.sung.later?.then((x) => { if (x && now === me) join(x); }).catch(() => undefined);
++    a
+
+@ src/audio/tape.ts
+
+-known);
+-export
++known);
++const BOYS = [7, 8, 9, 10, 11, 12, 13, 19, 20, 22];
++/** The recording for this voice, or while that is missing the one of another girl or boy, so that nobody is ever silent. */
++export function near(id: string): string | undefined {
++  if (id in known) return id;
++  const [song, v] = id.split("-") as [string, string];
++  const boy = BOYS.includes(Number(v));
++  const same = Object.keys(known).filter((k) => { const [s, w] = k.split("-"); return s === song && BOYS.includes(Number(w)) === boy; });
++  return same[Number(v) % Math.max(1, same.length)];
++}
++export
+
+-));
+-const
++));
++/** What kept a recording from being heard, for the sound check: the list, the file, or this device's decoder. */
++export const trouble = { last: "" };
++/** Fetches a file, and tries once more when the connection drops. */
++export async function load(url: string): Promise<ArrayBuffer | undefined> {
++  for (let go = 0; go < 2; go++) try {
++    const r = await fetch(url);
++    if (r.ok) return await r.arrayBuffer();
++    if (r.status === 404) break;
++  } catch { await new Promise((ok) => setTimeout(ok, 500)); }
++  trouble.last = "The recording didn't download";
++}
++/** Turns a file into sound the same way as for talking. When that gives nothing, a second decoder tries. */
++export async function decode(c: BaseAudioContext, bytes: ArrayBuffer): Promise<{ b: AudioBuffer; first: number } | undefined> {
++  const ways = [() => c, () => new OfflineAudioContext(1, 1, 44100)];
++  for (const way of ways) try {
++    const on = way();
++    const b = await Promise.race([on.decodeAudioData(bytes.slice(0)), new Promise<undefined>((ok) => setTimeout(ok, 12000))]);
++    if (!b) continue;
++    const d = b.getChannelData(0);
++    let k = 0;
++    while (k < d.length && !(Math.abs(d[k]!) > 0.05)) k++;
++    if (k < d.length) return { b, first: k / b.sampleRate };
++  } catch { /* The other one tries. */ }
++  trouble.last = "This device couldn't open the recording";
++}
++const
+
+-{
+-    const f = (await index())[id];
+-    const r = f && (await fetch(root + f[0]));
+-    if (!r || !r.ok) return;
+-    let on = c;
+-    try { on = new OfflineAudioContext(1, 1, RATE); } catch { /* Then at the speed of this device. */ }
+-    const b = await on.decodeAudioData(await r.arrayBuffer());
+-    const d = b.getChannelData(0);
+-    let k = 0;
+-    while (k < d.length && Math.abs(d[k]!) <= 0.05) k++;
+-    const off = k / b.sampleRate - f[1];
+-    return { d, rate: b
++{
++    const all = await index();
++    const f = all[near(id) ?? id];
++    if (!f) return void (trouble.last = "This song has no recording yet");
++    const bytes = await load(root + f[0]);
++    const got = bytes && (await decode(c, bytes));
++    if (!got) return;
++    const off = got.first - f[1];
++    return { d: got.b.getChannelData(0), rate: got.b
+
+-e > 7) kept
++e > 6) kept
+
+-o);
+-  return
++o);
++  // One bad number would silence everything after it
++  for (let i = 0; i < out.length; i++) if (!Number.isFinite(out[i])) out[i] = 0;
++  return
+
+@ src/game/clothes.ts
+
+-, 2], [1, 2], [5, 2], [0, 2], [3, 2], [1, 3], [5, 3], [0, 6], [3, 6], [7, 6], [0, 1], [2, 1], [3, 5], [7, 5], [5, 0], [1, 0], [0, 4]
++, 7], [1, 6], [5, 11], [0, 7], [3, 6], [1, 10], [5, 1], [0, 6], [3, 4], [7, 6], [0, 10], [2, 7], [3, 5], [7, 11], [5, 6], [9, 4], [0, 4], [9, 10], [1, 0], [2, 1]
+
+-, 2], [1, 2], [7, 2], [3, 3], [5, 6], [0, 4], [9, 2], [7, 3]
++, 6], [1, 11], [7, 5], [3, 6], [5, 6], [0, 4], [9, 7], [7, 4]
+
+-;
+-  const skirt = bottom === 2 || bottom === 3;
+-  r
++;
++  r
+
+-,
+-    shoes: sense ? (skirt && rnd(s) < 0.5 ? 2 : 0) : pick(s, [1, 0, 1]),
+-    acc: sense ? 0 : rnd(s) < 0.55 ? 4 : pick(s, [0, 8, 2]
++,
++    ...footwear(s, man, sense, top, bottom, c1),
++    acc: sense ? 0 : pick(s, [4, 0, 0, 8, 2, 0]
+
+-,
+-  };
+-}
+-/*
++,
++  };
++}
++const SHOE = { plain: ["#ffffff", "#ffffff", "#f3efe6", "#2b2933", "#c9ccd6"], leather: ["#2a2630", "#5a3a2e", "#3a2a2c", "#7a5a44"], loud: ["#e8453c", "#2f9f50", "#f0b429", "#3f7fd8", "#e06aa8"], soft: { girl: ["#f6c6d6", "#bcd3ee", "#cfe3cd", "#d9ccf0", "#f1dcae"], boy: ["#8fa9cc", "#a9b8a2", "#d9c7a4", "#b9434a", "#3f5f9a"] } };
++/** Not everyone owns the same white sneakers: loafers with shirts, boots with wide legs, and sneakers in quiet or gentle colours. */
++function footwear(s: { r: number }, man: boolean, sense: Sense, top: number, bottom: number, c1: string): Pick<Fit, "shoes" | "shoeC"> {
++  if (!sense) { const shoes = pick(s, [0, 0, 1, 2]); return { shoes, shoeC: shoes ? pick(s, SHOE.leather) : pick(s, SHOE.loud) }; }
++  const smart = top === 1 || top === 2 || top === 5;
++  const shoes = pick(s, bottom === 5 || top === 7 ? [0] : smart ? [2, 2, 0, 1] : man ? [0, 0, 1] : [0, 0, 1, 4]);
++  if (shoes === 1 || shoes === 2) return { shoes, shoeC: pick(s, SHOE.leather) };
++  const white = c1 === "#ffffff";
++  return { shoes, shoeC: rnd(s) < 0.5 ? pick(s, SHOE.plain) : white ? pick(s, SHOE.soft[man ? "boy" : "girl"]) : c1 };
++}
++/*
+
+-= f.bottom === 1 || f.bottom === 8;
++= [1, 8, 10].includes(f.bottom);
+
+@ src/game/core.ts
+
+-; heart?: number;
++; /** From before you could heart more than one. */ heart?: number; hearts?: number[];
+
+-string };
+-/
++string; /** Everyone who entered, in the order of their contestant numbers. */ nos?: number[] };
++/
+
+-y = 4;
+-  s
++y = 5;
++  s
+
+@ src/game/data.ts
+
+-[2, 8, 9]
++[11, 8, 6]
+
+-1, 2], accs
++1, 10], accs
+
+-[1, 4, 7,
++[10, 4, 11,
+
+-, 3, 7, 2]
++, 7, 11]
+
+-8, 6, 2], accs
++8, 6, 10], accs
+
+-: [9, 3, 2], accs
++: [7, 11, 6], accs
+
+-[9, 7, 2]
++[7, 11, 6]
+
+-6, 3], accs
++6, 11], accs
+
+-6, 2], accs
++6, 11], accs
+
+-7, 2], accs
++7, 11], accs
+
+-: [2, 9, 7
++: [6, 11, 7
+
+-[1, 4, 6, 8]
++[10, 4, 6, 11]
+
+-7, 2], shoes
++7, 11], shoes
+
+-, 3, 9],
++, 7, 11],
+
+@ src/game/people.ts
+
+-e, senses }
++e }
+
+-, 15];
+-export
++, 15, 16, 17, 18, 19, 20, 21, 22];
++export
+
+-< 0.22 ? p
++< 0.07 ? pick(s, LIGHTS) : "", hiC: rnd(s) < 0.36 ? p
+
+-, 4, 7, 15]) : r < 0.42 ? 3 : pick(s, [0, 1, 2, 5, 6]
++, 7, 15, 21]) : r < 0.36 ? pick(s, [3, 19, 20]) : pick(s, [0, 1, 2, 5, 6, 16, 17, 18, 22]
+
+-tipC } =
++tipC, hiC } =
+
+-tipC, shadow
++tipC, hiC, shadow
+
+-tipC, lip
++tipC, hiC, lip
+
+-f
+-  const tiers = shuffle(s, list.map((_, i): Tier => (i < list.length * 0.32 ? 0 : i < list.length * 0.56 ? 2 : 1)
++f.
++  // Few beginners also wear clothes that clash, so nobody can be judged at a glance, and names you know from groups are neither.
++  const line = shuffle(s, list);
++  const plain = shuffle(s, line.filter((n) => !KNOWN.includes(n)));
++  const weak = plain.slice(0, Math.round(list.length * 0.32));
++  const clash = plain.slice(-Math.round(list.length * 0.36));
++  const good = shuffle(s, line.filter((n) => !weak.includes(n))).slice(0, Math.round(list.length * 0.24));
++  const tidy = shuffle(s, line.filter((n) => !clash.includes(n)
+
+-= senses(s, list.length)
++= line.map((n): Sense => (clash.includes(n) ? 0 : tidy.indexOf(n) < list.length * 0.24 ? 1 : 2))
+
+-= shuffle(s, list).
++= line.
+
+-, tiers[i]!,
++, weak.includes(n) ? 0 : good.includes(n) ? 2 : 1,
+
+@ src/game/renew.ts
+
+-data.ts";
+-import {
++data.ts";
++import { noSkirt } from "../art/look.ts";
++import {
+
+-;
+-  }
+-  const
++;
++  }
++  // Skirts have left the wardrobe, whoever was wearing one
++  if ((s.tidy ?? 0) < 5) {
++    for (const i of [...s.audition, ...(s.hall?.other?.line ?? []), ...s.trainees, ...s.signed]) {
++      i.fit = noSkirt(i.fit);
++      // Some get a few thin lighter strands
++      if (!i.fit.tipC && rnd(s) < 0.36) i.fit.hiC = i.look.hiC = naturalHair({ r: i.id }).hiC || "#8f5f42";
++    }
++    for (const g of s.groups) for (const e of [g.era, ...g.past]) for (const id of Object.keys(e.fits)) e.fits[+id] = noSkirt(e.fits[+id]!);
++    s.tidy = 5;
++  }
++  const
+
+@ src/game/score.ts
+
+-t { type Fit, SKIRTS }
++t type { Fit }
+
+-4 || SKIRTS.includes(bottom) ?
++4 ?
+
+-;
+-  let bottom
++;
++  const bottom
+
+-;
+-  if (i.man && SKIRTS.includes(bottom)) bottom = pick(s, [0, 7]);
+-  c
++;
++  c
+
+-: i.man && SKIRTS.includes(o.bottom) ? (rnd(s) < 0.5 ? 0 : 7) : o
++: o
+
+-* Every team in the survival show gets a stage set of its own, in the mood of its song. Hair and makeup stay as they are. */
+-e
++* Team colours for the survival show: the pale one, the strong one, and the dark one that ties them together. */
++const TEAM: [string, string, string][] = [["#f7f8fb", "#2f62d9", "#1d2440"], ["#f8f6f4", "#d42a3c", "#1c1a20"], ["#faf8ff", "#9a7be0", "#2c2838"], ["#f6f1e4", "#1f7a57", "#1d2925"], ["#fdf8fa", "#ee6d9d", "#2b2730"], ["#eef1f7", "#18b2c0", "#20242e"], ["#f7f3ea", "#f08a24", "#26222a"]];
++/** One person's place in a look: top, trousers, shoes, extra, then which team colour goes where: main, second, trousers, shoes. */
++type Part4 = [top: number, bottom: number, shoes: number, acc: number, main: 0 | 1 | 2, second: 0 | 1 | 2, below: 0 | 1 | 2, foot: 0 | 1 | 2];
++/**
++ * Whole looks for a team, planned together the way idols are styled: loose trousers for all, and tops that
++ * share the team's colours with a small change from one to the next. Nothing is short, and no two neighbours are the same.
++ */
++const KITS: Part4[][] = [
++  // Two halves, white against the team colour, mirrored from side to side
++  [[11, 11, 0, 0, 0, 1, 0, 0], [13, 11, 0, 7, 0, 1, 2, 0], [11, 12, 0, 0, 1, 0, 2, 0], [13, 12, 0, 2, 1, 0, 0, 1]],
++  // Raglan sleeves over wide denim
++  [[12, 10, 0, 0, 0, 1, 0, 0], [12, 10, 1, 7, 2, 1, 0, 2], [10, 10, 0, 2, 0, 1, 0, 1], [12, 10, 0, 0, 1, 0, 0, 0]],
++  // Team jerseys and striped trousers
++  [[7, 12, 0, 0, 1, 0, 2, 0], [12, 12, 0, 2, 0, 1, 2, 1], [7, 12, 0, 7, 0, 1, 0, 1], [9, 12, 0, 0, 1, 0, 0, 0]],
++  // White shirts and ties with loose suit trousers
++  [[8, 11, 2, 0, 0, 1, 2, 2], [2, 11, 1, 7, 1, 0, 2, 2], [8, 11, 2, 7, 0, 1, 0, 2], [13, 11, 1, 0, 0, 2, 2, 2]],
++  // Mostly dark, with the colour cutting across
++  [[13, 11, 1, 7, 2, 1, 2, 2], [11, 11, 0, 0, 2, 0, 2, 0], [12, 12, 1, 2, 2, 1, 2, 2], [13, 11, 0, 0, 0, 2, 0, 0]],
++];
++e
+
+-{
+-  const fit = CONCEPTS.flatMap((c, i) => (c.genres.includes(cover(song).genre) ? [i] : []));
+-  const w = { concept: fit[(round + turn) % fit.length]!, taste: (round + turn) % 3 ? 0 : 1, cols: turn % 2, dye: false };
+-  const set = styled(4099 * round + 977 * turn + song + 1, m, {}, w);
+-  for (const i of m) { const { lip, shadow, gem, tipC } = i.fit; Object.assign(set[i.id]!, { lip, shadow, gem, tipC }); }
+-  return set;
+-}
++{
++  // Songs with punch get the bolder kits, gentle ones the shirts, and teams on one night never share their colours
++  const g = cover(song).genre;
++  const own = [1, 4].includes(g) ? [4, 0, 1] : g === 5 ? [3, 0, 1] : g === 2 ? [1, 3, 4] : [0, 2, 1];
++  const kit = KITS[own[(round + turn) % 3]!]!;
++  const cols = TEAM[(round * 3 + turn) % TEAM.length]!;
++  return Object.fromEntries(m.map((i, k): [number, Fit] => {
++    const [top, bottom, shoes, acc, a, b, c, d] = kit[k % kit.length]!;
++    return [i.id, { ...i.fit, top, bottom, shoes, acc, coat: 0, pat: 0, plain: 1, mine: 1, c1: cols[a]!, c2: cols[b]!, c3: cols[c]!, shoeC: shoes ? "#2a2730" : cols[d]! }];
++  }));
++}
+
+@ src/game/show.ts
+
+-week };
+-  m
++week, nos: line(s, boys).map((i) => i.id) };
++  m
+
+-true;
+-}
+-/** The
++true;
++}
++/** The number on someone's paper. It stays theirs for the whole show. */
++export function numberOf(show: { nos?: number[]; teams: Team[] }, id: number): number {
++  const at = (show.nos ?? []).indexOf(id);
++  return at >= 0 ? at + 1 : show.teams.flatMap((t) => t.ids).sort((a, b) => a - b).indexOf(id) + 1 || (id % 97) + 1;
++}
++/** The same clothes with a paper pinned on, with the name and the number. */
++export const pinned = (show: { nos?: number[]; teams: Team[] }, m: Idol[], fits: Record<number, Idol["fit"]> = {}): Record<number, Idol["fit"]> => Object.fromEntries(m.map((i) => [i.id, { ...(fits[i.id] ?? i.fit), tag: { n: i.n, no: numberOf(show, i.id) } }]));
++/** The
+
+-{ t.heart ??= t.mvp; };
+-/
++{ if (!t.hearts && t.mvp) t.hearts = [t.mvp]; };
++/** Everyone in a team who got a heart. */
++export const hearted = (t: Team): number[] => t.hearts ?? (t.heart ? [t.heart] : []);
++/** Give somebody a heart, or take it back. */
++export function giveHeart(t: Team, id: number) {
++  const now = hearted(t);
++  t.hearts = now.includes(id) ? now.filter((v) => v !== id) : [...now, id];
++}
++/
+
+-(t.heart === id ? 5 : 0);
+-    const h = t.heart && who(s, t.heart);
+-    if (h)
++(hearted(t).includes(id) ? 5 : 0);
++    for (const h of crew(s, hearted(t)))
+
+@ src/ui/Cast.tsx
+
+-perform, type
++perform, places, type
+
+-front, isFresh
++front, giveHeart, hearted, isFresh
+
+-pick, reopen
++pick, pinned, reopen
+
+-);
+-
+-/** A
++);
++
++/** Months with a coach take most of the wrong notes away, but you still hear who is weaker. */
++const trained = (i: Idol) => { const o = singer(i); return { ...o, rough: o.rough * 0.45 }; };
++/** The team after its song, with a heart above every head. Give as many as you like. */
++function Hearts({ m, fits, c, on, onHeart }: { m: Idol[]; fits: Record<number, Idol["fit"]>; c: readonly [string, string]; on: number[]; onHeart: (id: number) => void }) {
++  const [size, setSize] = useState([0, 0]);
++  const people = cast(m, fits);
++  const at = size[0] ? places(m.length, size[0]!, size[1]!, 6, 0.97, Math.min(56, size[1]! * 0.22)) : [];
++  return (
++    <>
++      <Art live label="The team after their song" draw={(x, w, h, dpr, t) => {
++        if (w !== size[0] || h !== size[1]) setSize([w, h]);
++        room(x, w, h, c[0], c[1]);
++        lineup(x, people, w, h, dpr, t, 6, "smile", 0.97, Math.min(56, h * 0.22));
++      }} />
++      {at.map((p, k) => {
++        const i = m[k]!;
++        const yes = on.includes(i.id);
++        return (
++          <button
++            key={i.id}
++            type="button"
++            aria-pressed={yes}
++            aria-label={`Heart for ${i.n}`}
++            onClick={() => onHeart(i.id)}
++            className={`absolute flex size-12 -translate-x-1/2 -translate-y-full items-center justify-center text-3xl leading-none transition-transform [text-shadow:0_1px_4px_#5d3a6e99] ${yes ? "scale-125 text-[#ff4f93]" : "text-white"}`}
++            // dynamic: right above each head, wherever the picture puts them
++            style={{ left: p.px, top: Math.max(48, p.py - HEAD * p.z * people[k]!.look.tall) }}
++          >
++            {yes ? "♥\uFE0E" : "♡\uFE0E"}
++          </button>
++        );
++      })}
++    </>
++  );
++}
++/** From the floor to just above the head, for someone of ordinary height. */
++const HEAD = 680;
++/** A
+
+-false;
+-    const plain
++false;
++    const all = sing(sung.song, sung.who, sung.m.map((i) => [i.id, trained(i)]), () => left.current);
++    // Voices that take longer join in while the song plays
++    const plain
+
+-? tune(sung.song, boy)); };
+-    if (muted) return plain();
+-    setTrack(undefined);
++? { ...tune(sung.song, boy), later: all.then((x) => x.voice) }); };
+
+-, 9000);
+-    sing(sung.song, sung.who, sung.m.map((i) => [i.id, singer(i)]), () => gone).
++, muted ? 1500 : 12000);
++    all.
+
+-[muted])
++[]);
++  const left = useRef(false);
++  useEffect(() => { left.current = false; return () => { left.current = true; }; }, [])
+
+-, give a heart.
++, and give a heart to everyone you like.
+
+-(m, teamSet
++(m, pinned(show, m, teamSet
+
+-turn, m)), m
++turn, m))), m
+
+-(
+-      <Screen title={`Team
++(
++      <Screen
++        title={`Team
+
+-points`} sub=
++points`}
++        sub=
+
+-}>
+-        <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5 side:grid side:grid-cols-2">
+-          <Parts parts={t.parts!} />
+-          <div className="space-y-1.5">
+-            <
++}
++        art={<Hearts key={`${show.round}-${turn}`} m={m} fits={pinned(show, m, teamSet(t.song, show.round, turn, m))} c={tint(turn)} on={hearted(t)} onHeart={(id) => act((d) => giveHeart(d.show!.teams[turn]!, id))} />}
++      >
++        <p className="text-center text-sm font-bold">Tap the heart of everyone you like</p>
++        <Parts parts={t.parts!} brief />
++        <
+
+->
+-              {t
++>
++          {t
+
+-}
+-            </div>
+-            <p className="line-clamp-2 text-xs">{slipped(m, show.round)}</p>
+-            <p className="text-xs font-bold">Give your heart to one of them</p>
+-            <div className="grid grid-cols-5 gap-1">
+-              {m.map((i) => (
+-                <button key={i.id} type="button" aria-pressed={t.heart === i.id} onClick={() => act((d) => { d.show!.teams[turn]!.heart = i.id; })} className={`relative flex h-19 flex-col overflow-hidden rounded-lg bg-panel ${t.heart === i.id ? "ring-3 ring-accent" : ""} side:h-14`}>
+-                  <Age i={i} />
+-                  <Face d={lookOf(i)} mood="smile" c={tint(turn)[1]} className="min-h-0 w-full flex-1" />
+-                  <span className="w-full truncate text-center text-[0.6875rem] font-bold">{t.heart === i.id ? "♥ " : ""}{i.n}</span>
+-                </button>
+-              ))}
+-            </div>
+-          </div>
+-        </div>
+-        <
++}
++        </div>
++        <p className="line-clamp-2 text-xs">{slipped(m, show.round)}</p>
++        <
+
+-won), teamSet
++won), pinned(show, won, teamSet
+
+-won));
+-    r
++won)));
++    r
+
+-{b.heart ? `♥ ${who(s, b.heart)?.n ?? ""}
++{hearted(b).length ? `♥ ${crew(s, hearted(b)).map((i) => i.n).join(", ")}
+
+@ src/ui/Make.tsx
+
+-e not on the boys' r
++e off the r
+
+-(i.man && c
++(c
+
+@ src/ui/Practice.tsx
+
+-}
+-
+-export const Singing = ({ id }: { id: number }) => <Practice id={id} sing />;
+-/** The dance room, or with `sing` the singing r
++}
++
++/** The dance r
+
+@ src/ui/Record.tsx
+
+-stop, wake
++stop, voiced, wake
+
+-, 9000))
++, 15000))]);
++      // Never a tune without a voice: until their own are ready, three trainees sing it for them
++      if (!band) await Promise.race([voiced(song, m.filter((i) => i.man).length * 2 > m.length), new Promise((r) => setTimeout(r, 15000))
+
+@ src/ui/kit.tsx
+
+-s }: { parts: Part[] }
++s, brief }: { parts: Part[]; /** The reasons only show where there is room for them. */ brief?: boolean }
+
+-="text-xs text-muted">
++={`text-xs text-muted ${brief ? "hidden tall:block" : ""}`}>
+
+@ src/ui/pages.tsx
+
+-e, Singing }
++e }
+
+-Practice.tsx";
+-import { R
++Practice.tsx";
++import { SingRoom } from "./SingRoom.tsx";
++import { R
+
+-: Singing,
++: SingRoom,
+
+@ scripts/voices.mjs
+
+-mkdirSync, readFileSync
++mkdirSync, readdirSync, readFileSync
+
+-? 4);
+-const
++? 7);
++/** The store takes a game of at most 250 MB, and talking needs more than half of that. All singing together stays under this. */
++const ROOM = 104e6;
++const
+
+-});
+-const
++});
++// These sing first, a girl and a boy each time, so every song soon has singing. While a voice is missing, the game lets the most similar one sing.
++const FIRST = [0, 7, 17, 19, 18, 20, 5, 12];
++const rank = (v) => (FIRST.includes(v) ? FIRST.indexOf(v) : 99);
++const
+
+-.list("stages").flatMap((s, k) => cast.map((v)
++.[...cast].sort((a, b) => rank(a.v) - rank(b.v)).flatMap((v) => list("stages").map((s, k)
+
+-y everyone who can end up in a group (
++y eight of the voices (
+
+-singers
+-    .
++singers until those eight have sung them
++    .
+
+-> cast.map((v) => named(`p${k}-${v.v}`, job(s, v,
++> FIRST.map((n) => named(`p${k}-${n}`, job(s, cast.find((x) => x.v === n),
+
+-();
+-  const keep
++();
++  const size = (f) => (existsSync(`${out}/${f}`) ? statSync(`${out}/${f}`).size : 0);
++  /** A demo is not needed any more once all eight have sung that song. */
++  const old = (n) => /^\d/.test(n) && FIRST.every((v) => [...first.keys()].some((f) => f.startsWith(`p${n.split("-")[0]}-${v}-`)));
++  const used = () => [...first.keys()].filter((n) => !old(n)).reduce((a, n) => a + size(n), 0);
++  const keep
+
+-first.has(j.name)).
++first.has(j.name) && !old(j.name)).
+
+-name));
+-  console
++name) && !old(j.name));
++  console
+
+-();
+-    }
++();
++      if (used() > ROOM) p.kill();
++    }
+
+-)));
+-  console.log(`Voices: ${first.size} o
++)));
++  // A file that was cut short, and demos nobody needs any more, don't go into the game
++  const good = new Set(Object.values(JSON.parse(readFileSync(`${out}/index.json`, "utf8"))).map(([n]) => n));
++  for (const j of want) if (!good.has(j.name)) rmSync(`${out}/${j.name}`, { force: true });
++  for (const f of readdirSync(out)) if (f.endsWith(".part")) rmSync(`${out}/${f}`, { force: true });
++  console.log(`Voices: ${good.size} o
+
+-ready.`);
++ready, ${Math.round(used() / 1e6)} MB.`);
+
+@ scripts/speech.mjs
+
+-? 130);
+-c
++? 0);
++c

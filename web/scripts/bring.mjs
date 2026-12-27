@@ -3,7 +3,7 @@
 // repository and are left alone. To change one of the others, either add it here in full and put its path in
 // the list, or add a patch to web/changes. Patches are applied in the order of their names.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,6 +48,21 @@ try {
   }
   // Files that changed so much that a patch would be longer than the file: whole new versions, put in last.
   cpSync(join(web, "over"), web, { recursive: true });
+  // Small exact replacements: "@ file", then blocks of "-" lines (found exactly once) and the "+" lines they become.
+  for (const name of readdirSync(join(web, "changes")).filter((f) => f.endsWith(".edits")).sort()) {
+    for (const part of readFileSync(join(web, "changes", name), "utf8").split("\n@ ").slice(1)) {
+      const [file, ...blocks] = part.split(/\n\n(?=-)/);
+      let text = readFileSync(join(web, file), "utf8");
+      for (const block of blocks) {
+        const lines = block.trimEnd().split("\n");
+        const take = (sign) => lines.filter((l) => l[0] === sign).map((l) => l.slice(1)).join("\n");
+        const at = text.indexOf(take("-"));
+        if (at < 0 || text.indexOf(take("-"), at + 1) >= 0) throw new Error(`${name}, ${file}: not found exactly once: ${take("-")}`);
+        text = text.slice(0, at) + take("+") + text.slice(at + take("-").length);
+      }
+      writeFileSync(join(web, file), text);
+    }
+  }
 } finally {
   rmSync(box, { recursive: true, force: true });
 }
