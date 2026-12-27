@@ -1,4 +1,4 @@
-# How long the recordings may take in one build.
+# How long the recordings may take in one build, and more patience with a slow download.
 
 @ scripts/voices.mjs
 
@@ -19,3 +19,13 @@
 
 -"truncate text-lg"}`}>{title} <span
 +"truncate text-lg tall:line-clamp-2 tall:whitespace-normal"}`}>{title} <span
+
+@ scripts/make-cast.mjs
+
+-if (go > 3) throw e;
++if (go > 14) throw e;
+
+@ scripts/make-voices.mjs
+
+-if (go > 3) throw e;
++if (go > 14) throw e;
