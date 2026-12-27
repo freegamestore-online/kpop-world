@@ -1,0 +1,150 @@
+# Small exact replacements, put in last: the - text stands in that file exactly once and becomes the + text.
+
+@ src/art/people.ts
+
+-t && shorts) skin(l, 2, shoeC, 0.011, [footY - 0.05, f
++t) skin(l, 2, shoeC, shorts ? 0.011 : 0.006, [footY - 0.05, !shorts ? footY + 0.055 : f
+
+@ src/art/sets.ts
+
+-!;
+-
+-/** T
++!;
++
++/** Dark places need light writing on the wall. */
++export const darkPlace = (concept: number) => concept === 1 || concept === 2;
++
++/** T
+
+-string[]) {
+-  c
++string[], floor = h * 0.74) {
++  c
+
+-join()}`, w
++join()} ${floor | 0}`, w
+
+-, h * 0.74,
++, floor,
+
+@ src/art/stage.ts
+
+-cast.ts";
+-import {
++cast.ts";
++import { darkPlace, place } from "./sets.ts";
++import {
+
+-Fault[];
+-  /**
++Fault[];
++  /** The concept and its colours, which make the stage. Without it, the stage has a pastel screen. */
++  set?: { k: number; cols: readonly string[] };
++  /**
+
+-now;
+-  x.fillStyle
++now;
++  if (!o.set) x.fillStyle
+
+-b99fe4"]]);
+-  x.fillRect
++b99fe4"]]);
++  if (!o.set) x.fillRect
+
+-;
+-  x.drawImage
++;
++  if (o.set) {
++    place(x, w, h, o.set.k, o.set.cols, floor);
++    if (o.logo && o.name) logo(x, o.logo, o.name, w / 2, h * 0.03 + sh * 0.17, sw * 0.7, sh * 0.27, darkPlace(o.set.k) ? "#ffffff" : "#5d3a6e");
++  } else {
++    x.drawImage
+
+-sh);
+-  x.strokeStyle
++sh);
++    x.strokeStyle
+
+-;
+-  x.lineWidth = 4;
+-  x
++;
++    x.lineWidth = 4;
++    x
+
+-sh);
+-  x.fillStyle
++sh);
++    x.fillStyle
+
+-]);
+-  x.fillRect
++]);
++    x.fillRect
+
+-floor);
+-  /
++floor);
++  }
++  /
+
+-col = i %
++col = o.set ? o.set.cols[i % 3]! : i %
+
+-), (0.42
++), (o.set && darkPlace(o.set.k) ? 0.6 : 1) * (0.42
+
+@ src/game/core.ts
+
+-y = 6;
+-  s
++y = 7;
++  s
+
+@ src/game/renew.ts
+
+-clothes.ts";
+-import {
++clothes.ts";
++import { helpStyle } from "./groups.ts";
++import {
+
+-e. Everyone keeps the outfits they had
+-  i
++e
++  i
+
+-= 6;
+-  }
+-  c
++= 6;
++  }
++  // The stylist gives every group matching outfits in the colours of its new concept. The looks of earlier eras stay
++  if ((s.tidy ?? 0) < 7) {
++    for (const g of s.groups) if (g.era.cols === undefined) helpStyle(s, g);
++    s.tidy = 7;
++  }
++  c
+
+@ src/ui/Cast.tsx
+
+-:0_1px_6px_#000] $
++:0_0_2px_#2b1238,0_0_4px_#2b1238,0_1px_8px_#2b1238] $
+
+-:0_1px_6px_#000]
++:0_0_2px_#2b1238,0_0_4px_#2b1238,0_1px_8px_#2b1238]
+
+@ src/ui/Make.tsx
+
+-c2, fans
++c2, set: { k: e.concept, cols: colsOf(e) }, fans
+
+@ src/ui/Release.tsx
+
+-, big, drop
++, big, colsOf, drop
+
+-name, stick
++name, set: { k: g.era.concept, cols: colsOf(g.era) }, stick
