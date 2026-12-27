@@ -1,0 +1,1109 @@
+# Small exact replacements, put in last: the - text stands in that file exactly once and becomes the + text.
+
+@ scripts/voices.mjs
+
+-?? 60);
+-/
++?? 12);
++/
+
+-t 250 MB, and talking needs more than half of that. All singing together stays under this. */
+-const ROOM =
++t 262 MB. Singing gets the space that everything else leaves free. */
++let room =
+
+-= "1";
+-const
++= "2";
++const
+
+-22];
+-const
++22];
++// English words get blurred by speakers of other languages, so in a song those are only a small part of anybody's voice
++const PLAIN = { girl: [3, 9, 10, 4, 2], boy: [18, 14, 16, 12] };
++const plain = (mix, v, boy) => {
++  const far = mix.filter(([k]) => k > 36).reduce((a, [, w]) => a + w, 0);
++  const most = boy ? 0.2 : 0.35;
++  if (far <= most) return mix;
++  const list = PLAIN[boy ? "boy" : "girl"].filter((k) => !mix.some(([m]) => m === k));
++  return [...mix.map(([k, w]) => [k, k > 36 ? (w * most) / far : w]), [list[v % list.length], far - most]].map(([k, w]) => [k, Math.round(w * 1000) / 1000]);
++};
++const
+
+-v);
+-  //
++v);
++  const own = plain(s.mix, v, boy);
++  //
+
+-? s.mix :
++? own :
+
+-.s.mix.map
++.own.map
+
+-* 85) / 100]), [6, 0.15]
++* 900) / 1000]), [6, 0.1]
+
+-? 114 : 1
++? 117 : 1
+
+-true });
+-  const named
++true });
++  // Talking comes first, so its size is known
++  await import("./speech.mjs");
++  const id = (n) => n.split("-").slice(0, 2).join("-");
++  const all = (d) => readdirSync(d, { withFileTypes: true }).reduce((a, e) => a + (e.isDirectory() ? all(`${d}/${e.name}`) : /^[ctp]?\d+-\d+-[0-9a-f]{10}\.mp3$/.test(e.name) ? 0 : statSync(`${d}/${e.name}`).size), 0);
++  room = 256e6 - all(here("../public"));
++  console.log(`Voices: room for ${Math.round(room / 1e6)} MB.`);
++  const named
+
+-= [
+-    .
++= [
++    ...list("tracks").flatMap((s, k) => FIRST.slice(0, 4).map((n) => named(`p${k}-${n}`, job(s, cast.find((x) => x.v === n), BPM[s.g])))),
++    .
+
+-s, by eight of the v
++s by the other v
+
+-s until those eight h
++s of before until enough people h
+
+-FIRST.map
++FIRST.slice(4).map
+
+-;
+-  /** A
++;
++  // While a song waits to be sung again, the live game's earlier recording of it stays
++  const stand = new Map();
++  /** A
+
+-e all eight h
++e two girls and two boys h
+
+-FIRST.every
++FIRST.slice(0, 4).every
+
+-t used = () => [...first.keys()].filter((n) => !old(n)).reduce((a, n)
++t entry = (j) => (old(j.name) ? undefined : first.has(j.name) ? [j.name, first.get(j.name)] : stand.get(id(j.name)));
++  const now = () => want.map((j) => [id(j.name), entry(j)]).filter(([, e]) => e);
++  const used = () => now().reduce((a, [, [n]])
+
+-(want.filter((j) => first.has(j.name) && !old(j.name)).map((j) => [j.name.split("-").slice(0, 2).join("-"), [j.name, first.get(j.name)]])
++(now()
+
+-;
+-    const get
++;
++    const before = new Map([...have.keys()].map((n) => [id(n), n]));
++    const get
+
+-> have.has(j.name) && !first.has(j.name))
++> !first.has(j.name) && before.has(id(j.name))).map((j) => (have.has(j.name) ? j.name : before.get(id(j.name))));
++    const wanted = new Set(jobs.map((j) => j.name))
+
+-t j = get.pop(); j; j =
++t n = get.pop(); n; n =
+
+-+ j.name,
+++ n,
+
+-.includes("
++.trimStart().startsWith("
+
+-{j.name}`, b);
+-        first.set(j.name, have.get(j.name));
+-      }
++{n}`, b);
++        if (wanted.has(n)) first.set(n, have.get(n));
++        else stand.set(id(n), [n, have.get(n)]);
++      }
+
+-, ${left
++, ${stand.size} from before, ${left
+
+-> ROOM) p
++> room) p
+
+-t j of want) if (!good.has(j.name)) rmSync(`${out}/${j.name}
++t n of [...want.map((j) => j.name), ...[...stand.values()].map(([n]) => n)]) if (!good.has(n)) rmSync(`${out}/${n}
+
+@ scripts/speech.mjs
+
+-? 130);
+-c
++? 3);
++c
+
+-.includes("
++.trimStart().startsWith("
+
+@ scripts/voices.py
+
+-)
+-SILENT = set('ptkfsʃʧθh ; :,.!?')
+-S
++)
++S
+
+-]]
+-
+-def l
++]]
++
++# How long before its place a sound is heard, how much of a vowel's ends stays at the speed of talking, and the longest consonant
++EARLY, EDGE, CAP = 4, 4, 5
++
++def l
+
+-d, _, a =
++d, f, a =
+
+-, a = d.reshape
++, f, a = d.reshape(-1), f.reshape
+
+-), 5)
+-    d
++), CAP)
++    d
+
+-2
+-    amp, voiced, note = np.zeros(size, np.float32), np.zeros(size, bool), n
++2
++    # What the voice does is heard a little before the place its lengths give, so everything moves up by that much
++    pos[1:-1], was[1:-1] = np.maximum(pos[1:-1] - EARLY, 0), np.maximum(was[1:-1] - EARLY, 0)
++    note = np.zeros(size)
++    # Where each moment of the sung line sits in the spoken one: a long vowel is stretched in its middle, never at its ends
++    at = n
+
+-:
+-            hard = 0 < j <= n and kind[j - 1] not in VOWEL and kind[j - 1] != ' '
+-            amp[q0:q1] = np.interp(np.linspace(0, 1, q1 - q0), np.linspace(0, 1, o1 - o0), a[o0:o1]) * (1.4 if hard else 1)
+-    s
++:
++            e = min(EDGE, (o1 - o0) // 2, (q1 - q0) // 2) if q1 - q0 > o1 - o0 else 0
++            at[q0:q1] = np.interp(np.arange(q0, q1) + .5, [q0, q0 + e, q1 - e, q1], [o0, o0 + e, o1 - e, o1]) - .5
++        else:
++            at[q0:q1] = o0
++    old = np.arange(len(a))
++    amp = np.interp(at, old, a).astype(np.float32)
++    voiced = np.interp(at, old, (f > 60).astype(float)) > .5
++    s
+
+-]
+-    for j in range(n):
+-        if kind[j] not in SILENT:
+-            voiced[pos[j + 1]:pos[j + 2]] = True
+-    voiced[pos[n]:] = False
+-    #
++]
++    #
+
+-lead
+-
+-def
++lead - EARLY * .0125
++
++def
+
+@ src/ui/Group.tsx
+
+-{ CONCEPTS,
++{ called,
+
+-;
+-  const c = CONCEPTS[e.concept]!;
+-  c
++;
++  c
+
+-{tile("Concept", c.n, { k: "era", id }
++{tile("Concept", called(e.concept, m[0]?.man), { k: "era", id }
+
+-"Style", k
++"Outfits", e.bare ? "Ask stylist" : k
+
+-: "style", id })
++: e.bare ? "stylist" : "style", id }, e.bare ? "!" : 0)
+
+-, c.n, {
++, called(e.concept, m[0]?.man), {
+
+@ src/ui/Release.tsx
+
+-sing" : F
++sing" : p.n === "Styling" && g.era.bare ? "stylist" : F
+
+@ src/ui/Make.tsx
+
+-TOPS } from
++TOPS, TURTLENECK } from
+
+-import { CONCEPTS
++import { called, CONCEPTS
+
+-{ crew, danceScore, dress, type Era,
++{ canFix, colsOf, crew, danceScore, type Era, fixesLeft, fixOne,
+
+-m);
+-  const w
++m);
++  const e = g.era;
++  // Hair and makeup are yours. The stylist's clothes stay as they are, apart from a few small fixes
++  const part = cat < 2 ? "" : CATS[cat]!;
++  const free = !part || canFix(e, i.id, part);
++  const left = fixesLeft(e);
++  const fix = (p: Partial<Fit>, what = part) => set((x) => { fixOne(x, i, what, p); });
++  const w
+
+->) => set(
++>) => part ? fix(p) : set(
+
+-man);
+-  const
++man);
++  const name = called(e.concept, i.man);
++  const
+
+-GLASSES)) v =
++GLASSES) || (cat === 2 && v === TURTLENECK)) v =
+
+-{c.n} era:
++{name}:
+
+-, g.era.concept, c.cols[0]!)
++, e.concept, colsOf(e))
+
+-</div>
+-      <Pick label={CATS
++</div>
++      {part ? <p className="px-1 text-sm leading-tight">{e.bare ? "Everyone still wears simple clothes. Talk to the stylist first, who makes outfits for the whole group." : left ? `The stylist made these outfits. You can fix ${left} more small ${left > 1 ? "things" : "thing"}.` : free ? "That was your last small fix. You can still change this one." : "No small fixes left. Ask the stylist for new outfits."}</p> : null}
++      {free ? (
++        <>
++          <Pick label={CATS
+
+-? "Suits every era" :
++? undefined :
+
+-? `Suits the ${c.n} era` : `Not a ${c.n} piece`}
++? "Suits this concept" : "Not made for this concept"}
+
+->
+-      {cat
++>
++          {cat
+
+-? (
+-        <div
++? (
++            <div
+
+->
+-      ) : (
+-        <
++>
++          ) : canFix(e, i.id, "Colours") ? (
++            <
+
+-">
+-          <Colour
++">
++              <Colour
+
+-> wear({ c1 })} />
+-          <
++> fix({ c1 }, "Colours")} />
++              <
+
+-> wear({ c2 })} />
+-          <
++> fix({ c2 }, "Colours")} />
++              <
+
+-> wear({ c3, mine: 1 })} />
+-        </div>
+-      )}
+-      <div className={`grid ${g.era.result ? "grid-cols-2" : "grid-cols-3"} gap-1`}>
+-        {
++> fix({ c3, mine: 1 }, "Colours")} />
++            </div>
++          ) : null}
++        </>
++      ) : null}
++      {
+
+-: <Btn kind="line" onClick={() => set((e) => { for (const o of m) e.fits[o.id] = { ...e.fits[o.id]!, c1: f.c1, c2: f.c2, c3: f.c3, mine: f.mine }; })}>Colours to all</Btn>}
+-        <Btn kind="line" onClick={() => set((e, d) => { e.fits[i.id] = dress(d, i, e.concept); })}>Surprise me</Btn>
+-        {g.era.result ? null : <Btn kind="line" o
++: null}
++      {part && !e.result ? <Btn kind={free ? "line" : "main"} o
+
+->Ask the stylist</Btn>}
+-      </div>
+-    <
++>Talk to the stylist</Btn> : null}
++    <
+
+@ src/ui/Cast.tsx
+
+-import { COACHES
++import { called, COACHES
+
+-Kinds, Pages
++Kinds, miked, Pages
+
+-show, lines
++show, cast: miked(show.cast), lines
+
+-={c.n} note
++={called(d.concept, m[0]?.man)} note
+
+@ src/ui/kit.tsx
+
+-));
+-
+-export
++));
++
++/** On stage everyone sings into a thin microphone along the cheek, so their hands stay free. */
++export const miked = (l: Dancer[]): Dancer[] => l.map((d) => ({ ...d, fit: { ...d.fit, mic: 1 } }));
++
++export
+
+@ src/ui/Concept.tsx
+
+-o, useState }
++o }
+
+-import { CONCEPTS
++import { called, CONCEPTS
+
+-{ front, n
++{ FIXES, front, handOver, n
+
+-const [c, setC
++const [picked, setC
+
+-0));
+-  const
++0));
++  const c = Math.min(picked, CONCEPTS.length - 1);
++  const
+
+-t [cols, s
++t [tint, s
+
+-", 0);
+-  c
++", () => (out ? 0 : (g?.era.cols ?? 0)));
++  const cols = Math.min(tint, CONCEPTS[tab && g ? g.era.concept : c]!.cols.length - 1);
++  c
+
+-= useState("
++= useKeep("worn", "
+
+-]!;
+-  const
++]!;
++  const man = m[0]?.man;
++  const name = called(show, man);
++  const
+
+-c); x.era.fits = { ...x.era.fits, ...idea }; })
++c); handOver(x.era, idea, cols); })
+
+-${k.n}: $
++${name}: $
+
+-{k.n} concept`
++{name}`
+
+-[tab ? cols : 0] ?? k.cols[0]
++[cols]
+
+--xs leading-tight text-muted">{TASTES[taste]!.d}. T
++-sm leading-tight">{worn === plan ? `Stylist: “All done! These outfits are finished. You can still fix ${FIXES} small things.”` : <>{`Stylist: “${TASTES[taste]!.d}. What do you think?”`} <span className="text-muted">T
+
+-}.</p>
+-          <
++}.</span></>}</p>
++          <
+
+-className="grid grid-cols-3 gap-1">
+-            {
++className="grid grid-cols-4 gap-1">
++            {
+
+->Change details<
++>Small fixes<
+
+-; x.era.fits = { ...x.era.fits, ...idea };
++; handOver(x.era, idea, cols);
+
+-grid-cols-4 gap-1">{
++grid-cols-3 gap-1">{
+
+--[0.6875rem]!"
++-xs! leading-none"
+
+->{q.n}</
++>{called(i, man)}</Btn>)}</div>
++          <div className="grid grid-cols-6 gap-1">{k.cols.map((q, i) => <Btn key={i} on={i === cols} onClick={() => setCols(i)} label={`Colours ${i + 1}`} className="px-0.5!"><Swatch cols={q} /></
+
+-"New clothes for everyone.
++"The stylist makes new outfits.
+
+-? `Begin the ${k.n} era` : `Change to ${k.n}`}
++? "Begin this era" : "Change to this concept"}
+
+@ src/ui/Clips.tsx
+
+-;
+-import { CONCEPTS } from "../game/data.ts";
+-i
++;
++i
+
+-Clip, crew
++Clip, colsOf, crew
+
+-cast, Pick
++cast, miked, Pick
+
+-) : cast
++) : [0, 4].includes(c.kind) ? miked(cast(front(m, g.leader), era.fits)) : cast
+
+-: CONCEPTS[era.concept]!.cols[0]!,
++: colsOf(era),
+
+@ src/ui/Producers.tsx
+
+-import { CONCEPTS
++import { called, CONCEPTS
+
+-{CONCEPTS[g.era.concept]!.n}
++{called(g.era.concept, crew(s, g.members)[0]?.man)}
+
+@ src/game/groups.ts
+
+-LETTERS } from
++LETTERS, TASTES } from
+
+-, dress, songScore,
++, type Fits, simple, songScore, styled,
+
+-;
+-  const cols = pick(s, c.cols);
++;
++  const at = int(s, 0, c.cols.length - 1);
++  const cols = c.cols[at]!;
+
+-};
+-  for (
++};
++  // Simple clothes until the stylist has been
++  for (
+
+-= dress(s, i, rnd(s) < 0.35 ? concept : int(s, 0, CONCEPTS.length - 1), cols, false);
+-  return { concept,
++= simple(i, i.fit, concept, cols);
++  return { concept, cols: at,
+
+-true };
+-}
++true, bare: true };
++}
+
+-concept;
+-  return
++concept;
++  g.era.cols = 0;
++  return
+
+-{
+-  const cols = pick(s, CONCEPTS[g.era.concept]!.cols);
+-  for (const i of crew(s, g.members)) g.era.fits[i.id] = dress(s, i, g.era.concept, cols);
++{
++  const concept = g.era.concept;
++  const cols = int(s, 0, CONCEPTS[concept]!.cols.length - 1);
++  handOver(g.era, styled(int(s, 1, 99999), crew(s, g.members), g.era.fits, { concept, taste: int(s, 0, TASTES.length - 1), cols, dye: false }), cols);
++}
++/** How many small things you may change once the stylist has handed over the outfits. */
++export const FIXES = 3;
++/** The stylist brings finished outfits for everyone. */
++export function handOver(e: Era, fits: Fits, cols?: number) {
++  if (cols !== undefined) e.cols = cols;
++  e.fits = { ...e.fits, ...fits };
++  e.bare = undefined;
++  e.fixes = undefined;
++}
++/** The colours of an era. */
++export const colsOf = (e: Pick<Era, "concept" | "cols">) => { const c = CONCEPTS[e.concept]!.cols; return c[e.cols ?? 0] ?? c[0]!; };
++export const fixesLeft = (e: Pick<Era, "fixes" | "bare">) => (e.bare ? 0 : FIXES - (e.fixes?.length ?? 0));
++/** Whether this part of somebody's outfit may still change: what you already fixed may always be fixed again. */
++export const canFix = (e: Pick<Era, "fixes" | "bare">, id: number, part: string) => !e.bare && (!!e.fixes?.includes(`${id} ${part}`) || fixesLeft(e) > 0);
++/** Change one small thing about somebody's outfit. */
++export function fixOne(e: Era, i: Idol, part: string, p: Partial<Idol["fit"]>) {
++  if (!canFix(e, i.id, part)) return false;
++  const key = `${i.id} ${part}`;
++  if (!e.fixes?.includes(key)) e.fixes = [...(e.fixes ?? []), key];
++  e.fits[i.id] = { ...(e.fits[i.id] ?? i.fit), ...p };
++  return true;
+
+@ src/game/core.ts
+
+-boolean; prac
++boolean; /** Which of the concept's colours were chosen. */ cols?: number; /** Everyone still wears the simple first clothes, since the stylist has not been. */ bare?: boolean; /** The small changes you made to the stylist's outfits, each as member and part. */ fixes?: string[]; prac
+
+-y = 5;
+-  s
++y = 6;
++  s
+
+@ src/game/score.ts
+
+-rnd, type
++rnd, shuffle, type
+
+-import { CONCEPTS
++import { called, type Concept, CONCEPTS
+
+-LINES, STATS
++LINES, type Piece, STATS
+
+-} is not a natural fit for a ${CONCEPTS[concept]!.n} era.
++} does not suit the concept, ${called(concept, m[0]?.man)}.
+
+-* Polished shoes with shirts and folds, sneakers and boots with the rest. */
+-const shoesFor = (s: { r: number }, top: number, bottom: number) => (bottom === 5 || top === 7 || top === 9 ? 0 : top === 8 || top === 4 ? pick(s, [2, 2, 1]) : pick(s, [0, 1, 1, 0, 2]));
+-e
++* Boys wear a shirt and tie, layers, a blazer or earrings where a girl's look has a bow, ribbons, tweed or a tiara. */
++const forBoys = (p: Piece): Piece => ({ ...p, top: p.top === 1 ? 8 : p.top === 15 ? 14 : p.top, coat: p.coat === 7 ? 1 : p.coat, acc: p.acc === 5 || p.acc === 9 ? 7 : p.acc });
++/** Put a planned outfit on somebody, in the colours of the set. Hair and makeup stay as they are in `f`. */
++export function put(f: Fit, look: Piece, c: Pick<Concept, "pale" | "ink">, cols: readonly string[], man: boolean): Fit {
++  const p = man ? forBoys(look) : look;
++  const [c1, c2, c3, c4, shoeC] = p.c.map((k) => [...cols, c.pale, c.ink][k]!);
++  return { ...f, top: p.top, coat: p.coat, bottom: p.bottom, shoes: p.shoes, acc: p.acc, c1: c1!, c2: c2!, c3: c3!, c4, shoeC, pat: 0, mine: 1, plain: undefined };
++}
++/** What a new era starts with: everyone in the same simple clothes, clean and in one colour, until the stylist has been. */
++export const simple = (i: Idol, f: Fit, concept: number, cols: readonly string[]): Fit => put(f, { top: 0, coat: 0, bottom: 11, shoes: 0, acc: 0, c: [3, 0, 4, 0, 3] }, CONCEPTS[concept]!, cols, i.man);
++/** New hair colour and makeup, if they are asked for. */
++function beauty(s: { r: number }, i: Idol, f: Fit, dye: boolean): Fit {
++  const hair = dye ? { hair: rnd(s) < 0.6 ? i.look.hair : pick(s, hairFor(i.man)), hairC: rnd(s) < 0.45 ? pick(s, HAIR_COLOURS) : i.fit.hairC, tipC: "" } : {};
++  return { ...f, ...hair, lip: i.man ? "#c98078" : pick(s, LIPS), shadow: i.man ? "" : pick(s, SHADOWS), gem: !i.man && rnd(s) < 0.2 ? int(s, 1, 3) : 0 };
++}
++/** One person in one of a concept's looks. */
++e
+
+-, recolour =
++, dye =
+
+-;
+-  const flip = rnd(s) < 0.2;
+-  const bottom = pick(s, c.bottoms);
+-  const top = pick(s, c.tops);
+-  const hair = rnd(s) < 0.6 ? i.look.hair : pick(s, hairFor(i.man));
+-  let acc = rnd(s) < 0.65 ? pick(s, c.accs) : 0;
+-  if (i.man && (acc === 5 || acc === 9)) acc = 7;
+-  return {
+-    hair, hairC: recolour && rnd(s) < 0.45 ? pick(s, HAIR_COLOURS) : i.fit.hairC, tipC: rnd(s) < 0.15 ? cols[2] : "", lip: i.man ? "#c98078" : pick(s, LIPS), shadow: i.man ? "" : pick(s, SHADOWS), gem: !i.man && rnd(s) < 0.2 ? int(s, 1, 3) : 0,
+-    top: i.man && top === 1 ? 8 : top, coat: pick(s, c.coats), bottom, shoes: shoesFor(s, top, bottom), acc,
+-    c1: flip ? cols[1] : cols[0], c2: flip ? cols[0] : cols[1], c3: pick(s, [cols[2], cols[2], "#23232c"]), pat: rnd(s) < 0.7 ? 0 : int(s, 1, 2),
+-  };
++;
++  return put(beauty(s, i, i.fit, dye), pick(s, c.looks.flat()), c, cols, i.man);
+
+-n };
+-/** The
++n };
++/** Loose trousers that can stand in for each other without changing a look. */
++const LOOSE = [11, 13, 11, 14];
++/** The
+
+-;
+-  // Pieces that say both come first, then the concept leads and the taste follows
+-  const mix = (a: number[], b: number[]) => { const both = a.filter((v) => b.includes(v)); return !b.length ? pick(s, a) : both.length && rnd(s) < 0.75 ? pick(s, both) : pick(s, rnd(s) < 0.6 ? a : b); };
+-  const set = () => ({ top: mix(c.tops, t.tops), coat: mix(c.coats, t.coats), bottom: mix(c.bottoms, t.bottoms), shoes: t.shoes.length ? pick(s, t.shoes) : -1 });
+-  const one = set();
+-  const seen = new Set<string>()
++;
++  const list = shuffle(s, t.set === undefined ? c.looks.flat() : c.looks[t.set]);
++  // Everyone in a set wears the same kind of shoe colour and the same trousers colour family; an idea may leave all the jackets off
++  const bare = rnd(s) < 0.25;
++  const turn = int(s, 0, 3)
+
+-;
+-  for (const i of m) {
+-    const base = { ...dress(s, i, w.concept, cols, w.dye), ...(w.dye ? {} : { hair: (now[i.id] ?? i.fit).hair, hairC: (now[i.id] ?? i.fit).hairC, tipC: (now[i.id] ?? i.fit).tipC }) }
++;
++  m.forEach((i, k) => {
++    const p = { ...list[t.together ? 0 : k % list.length]! }
+
+-: a few leave the jacket off, a few wear another cut below
+-    let o = t.together ? { ...one, coat: rnd(s) < 0.75 ? one.coat : 0, bottom: rnd(s) < 0.6 ? one.bottom : pick(s, c.bottoms) } : set();
+-    for (let k = 0; k < 6 && !t.together && seen.has(`${o.top}${o.coat}${o.bottom}`); k++) o = set();
+-    seen.add(`${o.top}${o.coat}${o.bottom}`);
+-    let acc = rnd(s) < 0.7 ? mix(c.accs, t.accs) : 0;
+-    if (i.man && (acc === 5 || acc === 9)) acc = 7;
+-    out[i.id] = {
+-      ...base, top: i.man && o.top === 1 ? 8 : o.top, coat: o.coat, bottom: o.bottom, shoes: o.shoes < 0 ? shoesFor(s, o.top, o.bottom) : o.shoes, acc,
+-      // The set belongs together: the same light top, the same jacket colour, and one accent that keeps coming back
+-      c1: cols[0], c2: cols[1], c3: t.together ? cols[2] : pick(s, [cols[2], cols[2], cols[1]]), pat: pick(s, t.pats.length ? t.pats : [0]),
+-    };
+-  }
+-  return out;
+-}
+-c
++: the extras, and the cut of the trousers
++    if (t.together) {
++      p.acc = [p.acc, 0, 7, 0][k % 4]!;
++      if (p.bottom === 11 || p.bottom === 13) p.bottom = LOOSE[(k + turn) % 2]!;
++    } else if (k >= list.length) p.acc = p.acc ? 0 : 7;
++    if (bare && p.coat && p.coat !== 13 && t.set !== 1) { p.coat = 0; p.top = p.top === 0 ? 16 : p.top; }
++    if (t.shine) { if (p.coat || k % 2) { p.top = 6; } if (!i.man && !p.acc) p.acc = 7; }
++    const f = beauty(s, i, now[i.id] ?? i.fit, w.dye);
++    out[i.id] = put(t.shine && !i.man && !f.gem ? { ...f, gem: 1 + ((k + turn) % 3) } : f, p, c, cols, i.man);
++  });
++  return out;
++}
++export type Fits = Record<number, Fit>;
++c
+
+-* 1.5) *
++* 3) *
+
+-(`Pick more pieces marked “Suits the ${c.n} era”.`)
++("Let the stylist plan the outfits for this concept.")
+
+-* 1.5 < 0
++* 3 < 0
+
+-one, and the
++one, the
+
+-r. */
+-const TEAM: [s
++r, and a small accent. */
++const TEAM: [string, s
+
+-1d2440"], [
++1d2440", "#a9c8ff"], [
+
+-1c1a20"], [
++1c1a20", "#f3c9b8"], [
+
+-2c2838"], [
++2c2838", "#d9ccf8"], [
+
+-1d2925"], [
++1d2925", "#e8c65a"], [
+
+-2b2730"], [
++2b2730", "#ffc9dc"], [
+
+-20242e"], [
++20242e", "#b9f0ef"], [
+
+-"]];
+-/** One person's place in a look: top, trousers, shoes, extra, then which team colour goes where: main, second, trousers, shoes. */
+-type Part4 = [top: number, bottom: number, shoes: number, acc: number, main: 0 | 1 | 2, second: 0 | 1 | 2, below: 0 | 1 | 2, foot: 0 | 1 | 2];
+-/
++", "#ffd89a"]];
++/
+
+-d: loose trousers for all, and tops that
+- * s
++d. Everyone has the same loose trousers colour and the
++ * same shoes, and the tops s
+
+-t, and no two neighbours are the same.
+- */
+-const KITS: Part4[
++t.
++ * Read as top, trousers, shoes, extra, then colours for the top, the second, below, the trim and the shoes:
++ * P is pale, S strong, D dark, A the accent.
++ */
++const KITS: string[
+
+-[[11, 11, 0, 0, 0, 1, 0, 0], [13, 11, 0, 7, 0, 1, 2, 0], [11, 12, 0, 0, 1, 0, 2, 0], [13, 12, 0, 2, 1, 0, 0, 1]]
++["11 11 0 0 PSDSP", "16 11 0 7 PSDSP", "11 13 0 0 PSDSP", "13 11 0 2 PSDSP"]
+
+-e denim
+-  [[12, 10, 0, 0, 0, 1, 0, 0], [12, 10, 1, 7, 2, 1, 0, 2], [10, 10, 0, 2, 0, 1, 0, 1], [12, 10, 0, 0, 1, 0, 0, 0]]
++e pale trousers
++  ["12 11 0 0 PSPSP", "9 11 0 7 SPPPP", "12 13 0 2 PSPSP", "14 11 0 0 PSPSP"]
+
+-[[7, 12, 0, 0, 1, 0, 2, 0], [12, 12, 0, 2, 0, 1, 2, 1], [7, 12, 0, 7, 0, 1, 0, 1], [9, 12, 0, 0, 1, 0, 0, 0]]
++["7 12 0 0 SPDPP", "12 12 0 2 PSDPP", "7 12 0 7 PSDPP", "16 12 0 0 SPDPP"]
+
+-[[8, 11, 2, 0, 0, 1, 2, 2], [2, 11, 1, 7, 1, 0, 2, 2], [8, 11, 2, 7, 0, 1, 0, 2], [13, 11, 1, 0, 0, 2, 2, 2]]
++["8 16 2 0 PSDSD", "4 16 2 7 SPDSD", "8 16 2 7 PSDSD", "5 16 2 0 SPDSD"]
+
+-[[13, 11, 1, 7, 2, 1, 2, 2], [11, 11, 0, 0, 2, 0, 2, 0], [12, 12, 1, 2, 2, 1, 2, 2], [13, 11, 0, 0, 0, 2, 0, 0]]
++["13 11 1 7 DSDSD", "16 13 1 0 DSDSD", "12 11 1 2 DSDSD", "11 13 1 0 DSDSD"]
+
+-, 1] : g === 5 ? [3, 0, 1] : g === 2 ? [1, 3, 4] : [0, 2, 1]
++, 2] : g === 5 ? [3, 1, 0] : g === 2 ? [0, 3, 4] : [1, 2, 0]
+
+-, a, b, c, d] = kit[k % kit.length]!;
++, c] = kit[k % kit.length]!.split(" ");
++    const [c1, c2, c3, c4, shoeC] = [...c!].map((q) => cols["PSDA".indexOf(q)]!);
+
+-top, bottom, shoes, acc, coat
++top: +top!, bottom: +bottom!, shoes: +shoes!, acc: +acc!, coat
+
+-: cols[a]!, c2: cols[b]!, c3: cols[c]!, shoeC: shoes ? "#2a2730" : cols[d]! }
++: c1!, c2: c2!, c3: c3!, c4, shoeC }
+
+@ src/game/data.ts
+
+-;
+-export type Concept = { n:
++;
++/**
++ * A concept: its pictures, the songs that suit it, the colours to pick from, and whole looks that were planned together.
++ * Every colour choice is a main colour, a second one and an accent. `pale` and `ink` go with all of them.
++ */
++export type Concept = { n: string; /** What a boy group calls it. */ b?:
+
+-[]; tops
++[]; pale: string; ink: string; /** Relaxed, smart and sporty. */ looks: [Piece[], Piece[], Piece[]]; tops
+
+-: number[] };
+-export const CONCEPTS
++: number[] };
++/** One whole outfit: which clothes, then which colour of the set each part takes, where 3 is the pale one and 4 the dark one. */
++export type Piece = { top: number; coat: number; bottom: number; shoes: number; acc: number; c: [top: number, coat: number, below: number, trim: number, shoes: number] };
++/** Read "15 10 11 0 5 PMPAP": top, jacket, trousers, shoes, extra, and the colours by letter. */
++const piece = (t: string): Piece => {
++  const [top, coat, bottom, shoes, acc, c] = t.split(" ");
++  return { top: +top!, coat: +coat!, bottom: +bottom!, shoes: +shoes!, acc: +acc!, c: [...c!].map((q) => "MSAPI".indexOf(q)) as Piece["c"] };
++};
++const concept = (c: Omit<Concept, "looks" | "tops" | "coats" | "bottoms" | "accs">, ...sets: [string[], string[], string[]]): Concept => {
++  const looks = sets.map((l) => l.map(piece)) as Concept["looks"];
++  const of = (k: "top" | "coat" | "bottom" | "acc") => [...new Set(looks.flat().map((q) => q[k]))];
++  return { ...c, looks, tops: of("top"), coats: of("coat"), bottoms: of("bottom"), accs: of("acc") };
++};
++/** A saved group remembers its concept by number, so a new one only goes at the end. */
++export const CONCEPTS
+
+-[
+-  { n: "Fresh", d: "School festival, blue skies", genres: [0, 3], feel: "cute", cols: [["#8fd3f4", "#ffffff", "#ffd86b"], ["#a8e6b0", "#fffbe8", "#ff9f8a"]], tops: [8, 0, 5], coats: [8, 0, 5], bottoms: [11, 8, 6], accs: [0, 5, 7] },
+-  { n: "Dark", d: "Midnight city, silver stars"
++[
++  concept(
++    { n: "Soft, dreamy and cute", d: "Clouds, ribbons and pastel colours", genres: [0, 5, 3], feel: "cute", pale: "#fffaf6", ink: "#7d86b8", cols: [["#f9c9dc", "#fdf3f7", "#b9dcf5"], ["#c9e2f8", "#fff6ea", "#f7c6d9"], ["#d8cbf5", "#fbf7ff", "#fbe3a6"], ["#c6ead8", "#fbfff6", "#f9cddd"], ["#fdeab5", "#fffaf0", "#c8dcf7"], ["#fbd5c4", "#fff7f0", "#cfe6d2"]] },
++    ["15 10 11 0 5 PMPMP", "9 0 11 0 0 MPPAP", "14 10 11 0 7 PMPMP", "12 0 11 0 5 PMMAP"],
++    ["1 10 16 2 5 PMPMP", "5 0 16 2 7 MPPMP", "1 7 16 2 0 PMMPP", "4 0 16 2 9 MPPMP"],
++    ["12 0 12 0 0 PMMPP", "0 8 12 0 5 PMMPP", "16 0 12 0 0 MPPMP", "7 0 12 0 7 PMMPP"],
++  ),
++  concept(
++    { n: "Fierce and bold", d: "Dark stages, red lights, a monster beat"
+
+-, cols: [["#17151c", "#23212b", "#8d1f3c"], ["#24212c", "#101015", "#cfd3dc"]], tops: [2, 10, 4, 0], coats: [3, 1, 9], bottoms: [0, 4, 7], accs: [7, 0] },
+-  { n: "Retro", d: "Roller discos and cassettes", genres: [2, 3], feel: "cool", cols: [["#fff3dc", "#c8452f", "#2f5c66"], ["#ffd86b", "#3b4a8c", "#f4ede0"]], tops: [0, 10, 5], coats: [2, 8, 5], bottoms: [7, 1, 10], accs: [3, 8] },
+-  { n: "Cyber", d: "Neon city in the rain", genres: [1, 2, 3], feel: "power", cols: [["#e9edf5", "#1b1e2c", "#36d6c8"], ["#14161f", "#e6ecf5", "#5a6cff"]], tops: [10, 2, 0], coats: [9, 3, 2], bottoms: [4, 0, 7], accs: [3, 0] },
+-  { n: "Street", d: "Baggy fits and spray paint", genres: [4, 1], feel: "cool", cols: [["#f5f2ea", "#20242e", "#f2b134"], ["#f3efe4", "#3f7a55", "#2a2a30"]], tops: [0, 7, 9], coats: [2, 5, 8, 9], bottoms: [10, 4, 11, 8], accs: [2, 8, 3] },
+-  { n: "Royal", d: "Palace gates and gold braid", genres: [5, 1, 2], feel: "elegant", cols: [["#f6f1e6", "#7a1f3d", "#d8b04c"], ["#f6f1e6", "#24386b", "#d8b04c"]], tops: [4, 8], coats: [6, 7, 1], bottoms: [0, 7, 11], accs: [9, 7, 0] },
+-  { n: "Summer", d: "Beach party until sunset", genres: [0, 3], feel: "cute", cols: [["#ffffff", "#ff7f6b", "#ffe9b8"], ["#fff6d8", "#58b7e8", "#ff7f9a"]], tops: [0, 7, 10], coats: [0, 5, 8], bottoms: [8, 6, 10], accs: [8, 2] },
+-  { n: "Dreamy", d: "Clouds, lace and starlight", genres: [5, 0, 2], feel: "elegant", cols: [["#fff5fb", "#cdb8f2", "#f3e8ff"], ["#ffffff", "#f7c9d9", "#cfe3f7"]], tops: [4, 1, 2], coats: [7, 0, 1], bottoms: [7, 11, 6], accs: [5, 9, 7] },
+-  // New ones only go at the end: a saved group remembers its concept by number
+-  { n: "Bold", d: "Big colours, bigger steps", genres: [1, 3, 4], feel: "power", cols: [["#17151c", "#d81e3a", "#17151c"], ["#ffffff", "#e8431c", "#1b1920"]], tops: [10, 0, 4], coats: [2, 3, 6], bottoms: [4, 7, 0], accs: [2, 7, 0] },
+-  { n: "Monster", d: "Playful beasts, giant moon", genres: [1, 4], feel: "power", cols: [["#1b1722", "#2e1f4a", "#8fd84a"], ["#efe9ff", "#1f3b36", "#ff7a2f"]], tops: [2, 9, 10], coats: [3, 9, 2], bottoms: [4, 1, 7], accs: [8, 3, 0] },
+-  { n: "Soft light", d: "Morning sun, thin curtains", genres: [5, 0], feel: "elegant", cols: [["#fdf3e7", "#cfe3f7", "#ffffff"], ["#ffffff", "#dfeccd", "#f3efe4"]], tops: [4, 2, 1, 5], coats: [0, 1, 7], bottoms: [7, 11, 6], accs: [5, 0, 7] },
+-  { n: "Sea breeze", d: "An empty beach, warm wind", genres: [0, 5, 3], feel: "elegant", cols: [["#ffffff", "#bfe6ea", "#f0dcb8"], ["#f7f0df", "#5fb4bd", "#ffffff"]], tops: [4, 0, 1], coats: [0, 5], bottoms: [7, 6, 11], accs: [8, 0, 7] },
+-  { n: "Match day", d: "Full stands, last minute", genres: [3, 0, 4], feel: "cool", cols: [["#ffffff", "#1d4ed8", "#ffce1f"], ["#ffffff", "#d7263d", "#1b1f33"]], tops: [7, 10, 9], coats: [8, 2, 0], bottoms: [5, 6, 11], accs: [2, 0, 3] },
+-  { n: "Snow day", d: "Warm coats, quiet streets", genres: [5, 2], feel: "elegant", cols: [["#f4f7ff", "#9db7e0", "#5b6f9c"], ["#f5efe6", "#2f5d50", "#d9c39a"]], tops: [2, 5, 9], coats: [4, 7, 1], bottoms: [0, 7, 11], accs: [1, 7, 0] },
+-  { n: "Star travel", d: "Silver suits, far planets"
++, pale: "#efe9e4", ink: "#17151a", cols: [["#1b191d", "#8e1b2c", "#e9e2dc"], ["#16151a", "#cf1f2f", "#f1ece8"], ["#1a1619", "#6d1524", "#d9b36a"], ["#17151a", "#f1ece6", "#c01c2b"], ["#241f24", "#a3202f", "#b9b5bd"]] },
++    ["0 12 13 1 7 SMIAI", "12 0 11 1 2 SIIAI", "13 3 13 1 0 SIIAI", "16 0 11 1 7 ISIAI"],
++    ["8 13 16 2 7 PISSI", "4 3 16 1 7 SIIAI", "4 6 16 2 0 ISIAI", "0 13 16 1 7 PSSAI"],
++    ["16 11 12 0 0 ISISI", "7 0 13 0 2 SIIAI", "0 11 12 0 7 ISIAI", "12 0 13 0 0 ISIAI"],
++  ),
++  concept(
++    { n: "Electric and futuristic", d: "Sharp suits and neon light"
+
+-, cols: [["#dfe6f5", "#5a45d6", "#1c1a33"], ["#151a3a", "#c7d2ff", "#151a3a"]], tops: [2, 10, 6], coats: [2, 6, 9], bottoms: [0, 5, 7], accs: [3, 7] },
+-  { n: "Storybook", d: "A map and a talking fox", genres: [0, 5, 2], feel: "cute", cols: [["#fbf0d8", "#b5523b", "#3f6b4c"], ["#fbf0d8", "#6b4fa0", "#e08aa6"]], tops: [5, 8, 1], coats: [7, 1, 4], bottoms: [6, 11, 7], accs: [1, 5, 9] },
+-];
+-/
++, pale: "#f3f6ff", ink: "#14161f", cols: [["#12141c", "#c6ff2e", "#f4f7ff"], ["#f4f6fb", "#18d9e8", "#151824"], ["#12131c", "#ff3fa0", "#dfe6ff"], ["#eef1fa", "#8b5cff", "#16172a"], ["#161a22", "#ff7a1c", "#f1f4fa"]] },
++    ["11 0 11 0 0 PIISP", "16 0 11 0 3 ISISI", "13 0 11 0 7 PSISP", "11 0 14 0 0 PIISP"],
++    ["8 13 16 1 7 SIISI", "0 13 16 1 0 PIISI", "0 13 16 1 7 ISIPI", "4 13 16 2 0 SPPSP"],
++    ["16 11 12 0 0 PIISP", "12 0 12 0 3 PIPSI", "0 11 12 0 7 SIISI", "11 0 13 0 0 IPISP"],
++  ),
++  concept(
++    { n: "Y2K", d: "Old flip phones, denim and tracksuits", genres: [2, 4, 0], feel: "cool", pale: "#f7f5f2", ink: "#2c2f45", cols: [["#f4f2ee", "#e0507a", "#8fb4dc"], ["#f3efe6", "#3f7d5c", "#e8a13c"], ["#cfe0f2", "#f7f5f2", "#d8465c"], ["#f1e8dc", "#8a5a44", "#7fb2d8"], ["#e9e4f4", "#6b5bb5", "#f2b544"]] },
++    ["14 0 10 0 2 PAPAP", "12 5 10 0 0 PAPAP", "9 0 15 0 7 APPPP", "5 0 10 1 0 APPPI"],
++    ["8 10 7 2 7 PAIPI", "5 0 7 2 1 APIPI", "8 1 7 2 0 PIIAI", "1 10 10 2 7 PAPAI"],
++    ["0 8 12 0 2 PAAPP", "12 0 12 0 0 PAAPP", "0 8 12 0 7 AIIPP", "7 0 10 0 0 PAPAP"],
++  ),
++  concept(
++    { n: "Girl crush", b: "Teen crush", d: "Fruit colours and big confidence", genres: [1, 0, 4], feel: "power", pale: "#fff7f1", ink: "#1f1b22", cols: [["#ee3f5c", "#fff4ee", "#8cc152"], ["#ff8a3c", "#fff5e6", "#e8476a"], ["#7c3f8c", "#f6ecfb", "#b7d84b"], ["#ffcf3f", "#fffbea", "#2c2630"], ["#f65d7a", "#fff3ee", "#2f8f62"]] },
++    ["0 12 11 0 0 PMPAP", "12 0 11 0 2 PMPAP", "13 0 13 0 7 MPPAP", "14 5 11 0 8 PMPAP"],
++    ["8 1 16 2 7 PMIPI", "4 0 16 2 0 MPIPI", "0 13 16 2 7 PMIAI", "5 0 16 2 1 MPIAI"],
++    ["16 11 12 0 0 PMMPP", "7 0 12 0 2 PMMAP", "11 0 12 0 7 PMMAP", "0 8 12 0 0 PMMPP"],
++  ),
++];
++/** A concept's name, as this kind of group says it. */
++export const called = (c: number, man?: boolean) => (man ? CONCEPTS[c]!.b : undefined) ?? CONCEPTS[c]!.n;
++/
+
+-; tops: number[]; coats: number[]; bottoms: number[]; shoes: number[]; accs: number[]; pats: number[] }
++; /** Which looks of the concept: relaxed, smart or sporty. All of them when left out. */ set?: 0 | 1 | 2; shine?: boolean }
+
+-e, tops: [], coats: [], bottoms: [], shoes: [], accs: [], pats: [0] }
++e }
+
+-", tops: [], coats: [], bottoms: [], shoes: [], accs: [], pats: [0, 0, 1, 2] }
++" }
+
+-e tees, hoodies and jeans", tops: [0, 9, 7], coats: [0, 5, 2], bottoms: [10, 4, 6, 11], shoes: [0, 1], accs: [2, 8, 0], pats: [0, 0, 1] }
++e tops, soft jackets and baggy trousers", set: 0 }
+
+-, blazers and polished shoes", tops: [8, 2, 4], coats: [1, 6, 7], bottoms: [0, 7, 11], shoes: [2, 1], accs: [1, 7, 0], pats: [0, 0, 2] }
++, suits and polished shoes", set: 1 }
+
+-, tops: [6, 4], coats: [6, 7, 0], bottoms: [0, 7, 11], shoes: [2, 4], accs: [7, 9, 0], pats: [0] }
++, set: 1, shine: true }
+
+-, track trousers and sneakers", tops: [7, 10, 9], coats: [8, 0], bottoms: [5, 6, 4], shoes: [0], accs: [2, 3, 0], pats: [0] }
++, racing jackets and striped trousers", set: 2 }
+
+@ src/game/clothes.ts
+
+-, [2, 7]
++, [9, 7]
+
+-], [2, 1]]
++], [9, 1]]
+
+-, [2, 1]
++, [9, 1]
+
+-, [2, 0]
++, [9, 0]
+
+-= 2 || top === 5
++= 5
+
+-cols);
+-type
++cols.map((q) => [...q, c.pale, c.ink]));
++type
+
+@ src/game/renew.ts
+
+-noSkirt } from
++noSkirt, noTurtle } from
+
+-";
+-
+-/** B
++";
++
++/** Which of the five concepts each of the sixteen before them became, by feeling: soft, fierce, electric, Y2K or girl crush. */
++const NOW = [0, 1, 3, 2, 4, 1, 0, 0, 1, 1, 0, 0, 3, 0, 2, 0];
++/** B
+
+-;
+-  }
+-  const
++;
++  }
++  // Five new concepts took the place of the old ones, and high collars left the wardrobe. Everyone keeps the outfits they had
++  if ((s.tidy ?? 0) < 6) {
++    const to = (c: number) => NOW[c] ?? 0;
++    for (const i of [...s.audition, ...(s.hall?.other?.line ?? []), ...(s.before?.line ?? []), ...s.trainees, ...s.signed]) i.fit = noTurtle(noSkirt(i.fit));
++    for (const e of eras(s)) {
++      e.concept = to(e.concept);
++      for (const id of Object.keys(e.fits)) e.fits[+id] = noTurtle(noSkirt(e.fits[+id]!));
++    }
++    for (const i of s.board?.ideas ?? []) if (i.k === 4) i.a = to(i.a!);
++    s.tidy = 6;
++  }
++  const
+
+@ src/game/board.ts
+
+-import { CONCEPTS
++import { called, CONCEPTS
+
+-goodsCost, helpDance
++goodsCost, handOver, helpDance
+
+-, in the colours of ${CONCEPTS[e!.concept]!.n}
++, for ${called(e!.concept, m[0]?.man)}
+
+-${CONCEPTS[i.a!]!.n} for
++${called(i.a!, m[0]?.man)} for
+
+-{CONCEPTS[e!.concept]!.n}.
++{called(e!.concept, m[0]?.man)}.
+
+-{CONCEPTS[e!.concept]!.n}
++{called(e!.concept, m[0]?.man)}
+
+-;
+-      e.fits = { ...e.fits, ...l.fits };
++;
++      handOver(e, l.fits, l.cols);
+
+-} now have the ${CONCEPTS[i.a!]!.n} concept.
++} have a new concept: ${called(i.a!, m[0]?.man)}.
+
+-b: 0, c:
++b: int(r, 0, 4), c:
+
+-0, 2), c
++0, 4), c
+
+@ src/audio/sing.ts
+
+-drum, stop
++drum, mouth, stop
+
+-= 0.12;
+-    c
++= 0.08;
++    c
+
+-connect(gain);
+-  }
++connect(mouth);
++  }
+
+-.9;
+-    loud.connect(gain)
++.1;
++    loud.connect(mouth)
+
+-) gain.gain
++) for (const g of [gain, loud!]) g.gain
+
+@ src/audio/synth.ts
+
+-DynamicsCompressorNode;
+-let quiet
++DynamicsCompressorNode;
++/** A gap in the music just where words are heard, open while somebody sings. */
++let gap: BiquadFilterNode;
++/** Singing has its own way out, so the music never presses it down. */
++export let mouth: GainNode;
++let quiet
+
+-;
+-      bus.connect
++;
++      gap = ctx.createBiquadFilter();
++      gap.type = "peaking";
++      gap.frequency.value = 2200;
++      gap.Q.value = 0.5;
++      gap.gain.value = 0;
++      bus.connect(gap).connect
+
+-destination);
+-      h
++destination);
++      // Less rumble, clearer consonants, and quiet words brought up to the loud ones
++      mouth = ctx.createGain();
++      const [low, clear, even] = [ctx.createBiquadFilter(), ctx.createBiquadFilter(), ctx.createDynamicsCompressor()];
++      low.type = "highpass";
++      low.frequency.value = 140;
++      clear.type = "highshelf";
++      clear.frequency.value = 2600;
++      clear.gain.value = 5;
++      even.threshold.value = -20;
++      even.ratio.value = 3;
++      even.attack.value = 0.004;
++      even.release.value = 0.12;
++      mouth.connect(low).connect(clear).connect(even).connect(master);
++      h
+
+-;
+-  }
+-}
+-const
++;
++  }
++}
++/** The music steps back while somebody sings and comes forward again after. */
++export function under(c: AudioContext, singing: boolean, t = c.currentTime, full = 0.55) {
++  bus.gain.setTargetAtTime(singing ? full * 0.85 : full, t, 0.12);
++  gap.gain.setTargetAtTime(singing ? -6 : 0, t, 0.12);
++}
++const
+
+-= 1.5;
+-      c
++= 1;
++      c
+
+-= 0.2;
+-      c
++= 0.1;
++      c
+
+-.connect(bus);
+-      hall
++.connect(mouth);
++      hall
+
+-connect(bus);
+-    }
++connect(mouth);
++    }
+
+-.5 : 1.25;
++.16 : 0.95;
+
+-.8, 0], [lead + 1, 0.36, -0.55], [lead + 2, 0.36, 0.55]] : [[lead, 0.95,
++.9, 0], [lead + 1, 0.15, -0.55], [lead + 2, 0.15, 0.55]] : [[lead, 0.9,
+
+-chorus";
+-    const
++chorus";
++    if (track && st === 0) under(c2, s.src >= 0 && (plan.length ? alone && ours.size > 0 : !!voices), t);
++    const
+
+-.34 : 0.55, c.currentTime);
+-    c
++.4 : 0.55, c.currentTime);
++    gap.gain.cancelScheduledValues(c.currentTime);
++    gap.gain.setValueAtTime(0, c.currentTime);
++    c
+
+-= 3.6;
+-      c
++= 1.1;
++      c
+
+-= 0.16;
+-      c
++= 0.1;
++      c
+
+-.connect(bus);
+-      loud
++.connect(mouth);
++      loud
+
+-.connect(bus);
+-      const
++.connect(mouth);
++      const
+
+-05);
+-      s
++05);
++      under(c, true, from, 0.4);
++      s
+
+-(press);
++(gap);
++        gap.gain.cancelScheduledValues(c.currentTime);
++        gap.gain.setTargetAtTime(0, c.currentTime + 0.3, 0.05);
