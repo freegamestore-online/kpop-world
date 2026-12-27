@@ -1,0 +1,63 @@
+--- a/src/art/look.ts
++++ b/src/art/look.ts
+@@ -42,3 +42,3 @@ const LOW = ["#5d6373", "#3c4256", "#8a8f9c", "#6f6a66", "#4f5f86"];
+ /**
+- * Everyone's own soft clothes for practice: a tee, sweatshirt or hoodie with joggers, wide trousers, long shorts or jeans.
++ * Everyone's own soft clothes for practice: a tee, sweatshirt or hoodie with joggers, trousers or jeans, so everyone can sit on the floor or the bench.
+  * Glasses come off to dance or sing, and may go back on for a rest (`off`).
+@@ -48,3 +48,3 @@ export function cosy(id: number, f: Fit, off = false): Fit {
+   const top = [0, 9, 3, 0, 3][n % 5]!;
+-  return { ...f, plain: 2, top, bottom: [5, 7, 6, 4, 8, 5, 1][(id * 3) % 7]!, coat: 0, shoes: 0, acc: off && f.acc === GLASSES ? GLASSES : 0, gem: 0, pat: 0, c1: EASY[(id * 4) % 7]!, c2: "#ffffff", c3: LOW[(id * 2) % 5]! };
++  return { ...f, plain: 2, top, bottom: [5, 7, 4, 0, 7, 5, 1][(id * 3) % 7]!, coat: 0, shoes: 0, acc: off && f.acc === GLASSES ? GLASSES : 0, gem: 0, pat: 0, c1: EASY[(id * 4) % 7]!, c2: "#ffffff", c3: LOW[(id * 2) % 5]! };
+ }
+--- a/src/ui/Practice.tsx
++++ b/src/ui/Practice.tsx
+@@ -51,3 +51,3 @@ export function Practice({ id, sing = false }: { id: number; sing?: boolean }) {
+   const beat = useRef<() => number>(() => -1);
+-  const eye = useRef<Eye>({ x: 0.6, z: 0.8, yaw: 0 });
++  const eye = useRef<Eye>({ x: 0.6, z: 0.8, yaw: g && present(s, g).every((i) => benched(g, i)) ? 0.85 : 0 });
+   const spots = useRef(new Map<number, Spot>());
+@@ -302,3 +302,5 @@ export function Practice({ id, sing = false }: { id: number; sing?: boolean }) {
+   const first = !(rehearsal(s, g).heard & (sing ? 2 : 1));
+-  const kiwi = hint || (out ? `${e.song.title} is out. You can still practise it, and the next song starts with a new era.` : first ? sing ? "Hear them sing first. One after another steps up to you. Listen for a voice that goes off the tune, or someone who sings to the floor." : "Watch a practice first. The one in the middle has their own part. Look for someone at the side who doesn't match the others." : faults.length ? sing ? "Hear them again and listen for what is still off." : "Practise again and look for what is still off." : next ? `All good in here. There is more to fix in the ${sing ? "dance" : "singing"} room.` : "Everyone is ready for the stage.");
++  const spent = !up.length;
++  const resting = g.plan === 1;
++  const kiwi = hint || (spent ? resting ? "They're resting this week. Next week they'll be fresher, and you can practise again." : "Everyone is too tired to practise today, so they're on the bench. A week of rest gives their energy back." : out ? `${e.song.title} is out. You can still practise it, and the next song starts with a new era.` : first ? sing ? "Hear them sing first. One after another steps up to you. Listen for a voice that goes off the tune, or someone who sings to the floor." : "Watch a practice first. The one in the middle has their own part. Look for someone at the side who doesn't match the others." : faults.length ? sing ? "Hear them again and listen for what is still off." : "Practise again and look for what is still off." : next ? `All good in here. There is more to fix in the ${sing ? "dance" : "singing"} room.` : "Everyone is ready for the stage.");
+   const l = TUNES[tune]!.lines[word.line]!;
+@@ -354,6 +356,6 @@ export function Practice({ id, sing = false }: { id: number; sing?: boolean }) {
+             {here.map((q) => (
+-              <button key={q.id} type="button" aria-label={`${q.n}, energy ${Math.round(q.en)}${benched(g, q) ? ", resting" : ""}`} onClick={() => choose(q.id)} className="relative flex h-14 flex-col overflow-hidden rounded-lg bg-panel side:h-12">
++              <button key={q.id} type="button" aria-label={`${q.n}, energy ${Math.round(q.en)}${benched(g, q) ? ", resting" : ""}`} onClick={() => choose(q.id)} className="relative flex h-14 flex-col overflow-hidden rounded-lg bg-panel side:h-12 pad:h-24 lg:tall:h-20">
+                 <Face d={dressed(lookOf(q, e.fits[q.id] ?? q.fit))} className="min-h-0 w-full flex-1" />
+                 <span className="w-full truncate text-center text-[0.6875rem] font-bold">{q.n}</span>
+-                {benched(g, q) ? <span className="absolute top-0.5 right-0.5 rounded-full bg-white/85 px-1 text-[0.6875rem] leading-4 font-bold text-[#5d3a6e]">Rests</span> : null}
++                {benched(g, q) ? <span className="w-full text-center text-[0.6875rem] leading-3 text-muted">Rests</span> : null}
+               </button>
+@@ -364,3 +366,7 @@ export function Practice({ id, sing = false }: { id: number; sing?: boolean }) {
+               <div className="grid grid-cols-2 gap-1.5">
+-                <Btn kind="main" off={!up.length} onClick={() => start(sing ? 2 : 1)}>{sing ? "Hear them sing" : "Watch the dance"}</Btn>
++                {spent ? (
++                  <Btn kind="main" onClick={() => (resting ? back() : act((d) => { d.groups.find((q) => q.id === id)!.plan = 1; }))}>{resting ? `Back to ${g.name}` : "Let them rest this week"}</Btn>
++                ) : (
++                  <Btn kind="main" onClick={() => start(sing ? 2 : 1)}>{sing ? "Hear them sing" : "Watch the dance"}</Btn>
++                )}
+                 <Btn className="relative" onClick={() => { hush(); go({ k: sing ? "practice" : "sing", id }, true); }}>
+--- a/src/ui/Producers.tsx
++++ b/src/ui/Producers.tsx
+@@ -112,3 +112,3 @@ export function Producers({ g, m, back }: { g: Group; m: Idol[]; back: () => voi
+     return (
+-      <Screen title="The producers" sub={`New music for ${g.name}`} onBack={back} art={<Art live label="Three producers in the studio" draw={(x, w, h, dpr, t) => { room(x, w, h, "#8e84b8", "#eadff2"); lineup(x, LOOKS.map((l, i) => ({ id: 900001 + i, look: l, fit: WEAR[i]! })), w, h, dpr, t, 0, "smile", 0.96); }} />}>
++      <Screen title="The producers" sub={`New music for ${g.name}`} onBack={back} art={<Art live label="Three producers in the studio" draw={(x, w, h, dpr, t) => { room(x, w, h, "#8e84b8", "#eadff2"); lineup(x, LOOKS.slice(0, 3).map((l, i) => ({ id: 900001 + i, look: l, fit: WEAR[i]! })), w, h, dpr, t, 0, "smile", 0.96); }} />}>
+         <p className="px-1 text-sm">{PRODUCERS.map((q) => `${q.n} makes ${q.d}`).join(". ")}. They play you their songs, and you choose.</p>
+--- a/src/ui/Record.tsx
++++ b/src/ui/Record.tsx
+@@ -137,3 +137,3 @@ export function RecordRoom({ id }: { id: number }) {
+         <>
+-          <div className="grid grid-cols-6 gap-1">
++          <div className="grid grid-cols-6 gap-1 lg:tall:grid-cols-4">
+             {m.map((i) => {
+@@ -141,3 +141,3 @@ export function RecordRoom({ id }: { id: number }) {
+               return (
+-                <Btn key={i.id} on={has} label={`${i.n} sings the ${PARTS[part]!.toLowerCase()}`} className="px-0.5! text-[0.6875rem]! leading-none" onClick={() => set((e) => { const x = eraSongs(e)[which % songs.length]!; const p = x.parts[part as 0]; recast(x, part, has ? p.filter((q) => q !== i.id) : [...p, i.id]); })}>
++                <Btn key={i.id} on={has} label={`${i.n} sings the ${PARTS[part]!.toLowerCase()}`} className="px-0.5! text-[0.6875rem]! leading-none pad:text-sm! pad:leading-tight lg:tall:text-sm! lg:tall:leading-tight" onClick={() => set((e) => { const x = eraSongs(e)[which % songs.length]!; const p = x.parts[part as 0]; recast(x, part, has ? p.filter((q) => q !== i.id) : [...p, i.id]); })}>
+                   <span className="w-full truncate">{i.n}<br />{Math.round(i.s[part === 2 ? 2 : 0])}</span>

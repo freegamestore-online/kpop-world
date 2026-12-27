@@ -1,0 +1,11 @@
+--- a/scripts/voices.mjs
++++ b/scripts/voices.mjs
+@@ -10,7 +10,7 @@
+ 
+ const MODEL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2";
+ const LIVE = process.env.VOICE_LIVE ?? "https://kpop-world.freegamestore.online/voice/";
+-const MINUTES = Number(process.env.VOICE_MINUTES ?? 4);
++const MINUTES = Number(process.env.VOICE_MINUTES ?? 115);
+ const VERSION = "1";
+ const BPM = [124, 142, 112, 126, 94, 80];
+ // Three girls' voices, then three boys' voices. Each is a blend, so it is nobody's own voice.
