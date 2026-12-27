@@ -46,6 +46,8 @@ try {
   for (const name of readdirSync(join(web, "changes")).filter((f) => f.endsWith(".patch")).sort()) {
     execFileSync("patch", ["-p1", "--forward", "--fuzz=0", "--no-backup-if-mismatch", "-r", "-", "-i", join("changes", name)], { cwd: web, stdio: "inherit" });
   }
+  // Files that changed so much that a patch would be longer than the file: whole new versions, put in last.
+  cpSync(join(web, "over"), web, { recursive: true });
 } finally {
   rmSync(box, { recursive: true, force: true });
 }
