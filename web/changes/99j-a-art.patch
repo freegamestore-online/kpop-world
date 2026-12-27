@@ -1,0 +1,156 @@
+--- a/src/art/clip.ts
++++ b/src/art/clip.ts
+@@ -1,0 +2 @@
++import { studio } from "./booth.ts";
+@@ -81,0 +83,5 @@ export function film(x: C2, w: number, h: number, dpr: number, t: number, beat:
++  if (o.kind === 8) {
++    const at = o.cast.slice(0, 5).map((d) => d.id);
++    const now = o.lines.find((l) => beat >= l.from && beat < l.to)?.ids ?? [];
++    return studio(x, w, h, dpr, t, beat, { cast: o.cast, at: [...now.filter((i) => !at.includes(i)), ...at].slice(0, at.length), now, crew: [], c1: o.c1, c2: o.c2, red: true, inside: true });
++  }
+--- a/src/art/look.ts
++++ b/src/art/look.ts
+@@ -36,2 +36,4 @@ export const REST: Pose = { x: 0, y: 0, lean: 0, nod: 0, la: 12, lf: 6, ra: 12,
+-/** Era clothes, cut for the stage. */
+-export const onStage = (f: Fit): Fit => ({ ...f, plain: 1 });
++/** Glasses, from the list of extras. */
++export const GLASSES = 4;
++/** Era clothes, cut for the stage. Nobody wears glasses there. */
++export const onStage = (f: Fit): Fit => ({ ...f, plain: 1, acc: f.acc === GLASSES ? 0 : f.acc });
+@@ -40,2 +42,5 @@ const LOW = ["#5d6373", "#3c4256", "#8a8f9c", "#6f6a66", "#4f5f86"];
+-/** Everyone's own soft clothes for practice: a tee, sweatshirt or hoodie with joggers, wide trousers, long shorts or jeans. */
+-export function cosy(id: number, f: Fit): Fit {
++/**
++ * Everyone's own soft clothes for practice: a tee, sweatshirt or hoodie with joggers, wide trousers, long shorts or jeans.
++ * Glasses come off to dance or sing, and may go back on for a rest (`off`).
++ */
++export function cosy(id: number, f: Fit, off = false): Fit {
+@@ -44 +49 @@ export function cosy(id: number, f: Fit): Fit {
+-  return { ...f, plain: 2, top, bottom: [5, 7, 6, 4, 8, 5, 1][(id * 3) % 7]!, coat: 0, shoes: 0, acc: 0, gem: 0, pat: 0, c1: EASY[(id * 4) % 7]!, c2: "#ffffff", c3: LOW[(id * 2) % 5]! };
++  return { ...f, plain: 2, top, bottom: [5, 7, 6, 4, 8, 5, 1][(id * 3) % 7]!, coat: 0, shoes: 0, acc: off && f.acc === GLASSES ? GLASSES : 0, gem: 0, pat: 0, c1: EASY[(id * 4) % 7]!, c2: "#ffffff", c3: LOW[(id * 2) % 5]! };
+--- a/src/art/practice.ts
++++ b/src/art/practice.ts
+@@ -12,0 +13 @@ export const NEAR = 1.45;
++const PAST = 1;
+@@ -29,2 +30,5 @@ export function sit(t: number, i: number): Pose {
+-export const dressed = (d: Person): Person => ({ ...d, fit: cosy(d.id, d.fit) });
+-/** Keeps you inside the room, off the bench and at a talking distance from everyone. */
++export const dressed = (d: Person, off = false): Person => ({ ...d, fit: cosy(d.id, d.fit, off) });
++/**
++ * Keeps you inside the room, off the bench and at a talking distance from everyone you look at.
++ * Someone you walk past, at your side or behind you, may be an arm's length away.
++ */
+@@ -39,2 +43,4 @@ export function settle(e: Eye, others: { x: number; z: number }[]): Eye {
+-      x = o.x + ux * NEAR;
+-      z = o.z + uz * NEAR;
++      const room = PAST + (NEAR - PAST) * Math.min(1, Math.max(0, -(ux * Math.sin(e.yaw) + uz * Math.cos(e.yaw)) * 1.6));
++      if (d >= room) continue;
++      x = o.x + ux * room;
++      z = o.z + uz * room;
+@@ -47,0 +54,17 @@ export function settle(e: Eye, others: { x: number; z: number }[]): Eye {
++/** Where people stand about when nothing is going on: down both sides, with the middle left free to walk through. */
++export const stand = (k: number) => {
++  const [side, row] = [k % 2 ? 1 : -1, Math.floor(k / 2)];
++  return row < 3 ? { x: side * (1.25 + row * 0.45), z: 5.7 - row * 1.25 + (k % 2) * 0.3 } : { x: side * (2.45 + (row - 3) * 0.3), z: 5.9 - (row - 3) * 1.25 + (k % 2) * 0.3 };
++};
++/** Nobody settles down right in front of your nose. */
++export function clearOf(p: { x: number; z: number }, you: { x: number; z: number }): { x: number; z: number } {
++  const [dx, dz] = [p.x - you.x, p.z - you.z];
++  const d = Math.hypot(dx, dz);
++  if (d >= NEAR + 0.1) return p;
++  const [ux, uz] = d > 0.05 ? [dx / d, dz / d] : [p.x > 0 ? -1 : 1, 0];
++  const to = (r: number) => ({ x: Math.max(0.5 - WIDE, Math.min(WIDE - 1.2, you.x + ux * r)), z: Math.max(0.5, Math.min(DEEP - 0.6, you.z + uz * r)) });
++  const q = to(NEAR + 0.1);
++  // With a wall behind them they step to the other side of you
++  return Math.hypot(q.x - you.x, q.z - you.z) > 1 ? q : to(-NEAR - 0.1);
++}
++
+@@ -98 +121 @@ let [cost, looks] = [0, 0];
+-export function practice(x: C2, w: number, h: number, dpr: number, t: number, e: Eye, bodies: Body[], o: { c1: string; c2: string; name: string; me?: Body; pick?: number }): Hit[] {
++export function practice(x: C2, w: number, h: number, dpr: number, t: number, e: Eye, bodies: Body[], o: { c1: string; c2: string; name: string; me?: Body; /** The singing room: soft walls and a piano in place of the mirrors. */ sing?: boolean; pick?: number }): Hit[] {
+@@ -158 +181 @@ export function practice(x: C2, w: number, h: number, dpr: number, t: number, e:
+-  const wall = mix("#fff4fa", o.c1, 0.1);
++  const wall = o.sing ? mix("#fdf3e6", o.c2, 0.14) : mix("#fff4fa", o.c1, 0.1);
+@@ -159,0 +183,43 @@ export function practice(x: C2, w: number, h: number, dpr: number, t: number, e:
++  /** What stands in the singing room: soft panels, a sheet of music, a piano, note stands and a bench. */
++  const music = () => {
++    // A round rug
++    const ring = (r: number, c: string) => flat(Array.from({ length: 28 }, (_, i): P3 => [Math.sin((i / 28) * Math.PI * 2) * r, 0.004, 3.3 + Math.cos((i / 28) * Math.PI * 2) * r]), c);
++    ring(2.3, light(o.c1, 0.45));
++    ring(2.05, light(o.c2, 0.6));
++    // Soft panels that keep the room quiet, on the far wall
++    const soft = [light(o.c1, 0.3), light(o.c2, 0.3), "#d9cdf3"];
++    for (let i = 0; i < 11; i++) for (let j = 0; j < 3; j++) {
++      const [px, py] = [-W + 0.28 + i * 0.72, 0.28 + j * 0.78];
++      if (j && i > 2 && i < 8) continue;
++      const c = soft[(i + j * 2) % 3]!;
++      flat([[px, py, D - 0.02], [px, py + 0.7, D - 0.02], [px + 0.66, py + 0.7, D - 0.02], [px + 0.66, py, D - 0.02]], dark(c, 0.12));
++      flat([[px + 0.07, py + 0.07, D - 0.05], [px + 0.07, py + 0.63, D - 0.05], [px + 0.59, py + 0.63, D - 0.05], [px + 0.59, py + 0.07, D - 0.05]], light(c, 0.25));
++    }
++    // A big sheet of music in the middle
++    flat([[-1.95, 1.08, D - 0.03], [-1.95, 2.5, D - 0.03], [1.3, 2.5, D - 0.03], [1.3, 1.08, D - 0.03]], "#ffffff");
++    flat([[-1.87, 1.16, D - 0.04], [-1.87, 2.42, D - 0.04], [1.22, 2.42, D - 0.04], [1.22, 1.16, D - 0.04]], "#fff8ee");
++    for (const top of [2.22, 1.64]) {
++      for (let k = 0; k < 5; k++) flat([[-1.75, top - k * 0.085, D - 0.05], [-1.75, top - k * 0.085 + 0.012, D - 0.05], [1.1, top - k * 0.085 + 0.012, D - 0.05], [1.1, top - k * 0.085, D - 0.05]], "#b9a5c9");
++      [2, 3, 1, 4, 2, 0, 3].forEach((up, k) => {
++        const [nx, ny] = [-1.5 + k * 0.38, top - 0.34 + ((up + (top > 2 ? 0 : k)) % 5) * 0.0725];
++        flat(Array.from({ length: 10 }, (_, i): P3 => [nx + Math.sin((i / 10) * 6.283) * 0.062, ny + Math.cos((i / 10) * 6.283) * 0.045, D - 0.06]), dark(o.c1, 0.35));
++        flat([[nx - 0.062, ny, D - 0.06], [nx - 0.062, ny + 0.27, D - 0.06], [nx - 0.045, ny + 0.27, D - 0.06], [nx - 0.045, ny, D - 0.06]], dark(o.c1, 0.35));
++      });
++    }
++    // An upright piano along the left wall
++    box([-W + 0.02, 0, 3.3], [-W + 0.36, 1.18, 4.75], "#c9876a");
++    box([-W + 0.36, 0.62, 3.34], [-W + 0.62, 0.72, 4.71], "#b97659");
++    flat([[-W + 0.4, 0.725, 3.4], [-W + 0.6, 0.725, 3.4], [-W + 0.6, 0.725, 4.65], [-W + 0.4, 0.725, 4.65]], "#fffdf8");
++    for (let k = 0; k < 14; k++) if (k % 7 !== 2 && k % 7 !== 6) flat([[-W + 0.4, 0.73, 3.46 + k * 0.088], [-W + 0.51, 0.73, 3.46 + k * 0.088], [-W + 0.51, 0.73, 3.5 + k * 0.088], [-W + 0.4, 0.73, 3.5 + k * 0.088]], "#4b3f5e");
++    for (const z of [3.36, 4.61]) box([-W + 0.5, 0, z], [-W + 0.58, 0.62, z + 0.08], "#b97659");
++    // Note stands in the far corners
++    for (const sx of [-3.3, 2.9]) {
++      rod([sx, 0.02, D - 0.55], [sx, 1.02, D - 0.55], 0.018, "#8b84a0");
++      for (const k of [-0.2, 0.2]) rod([sx, 0.18, D - 0.55], [sx + k, 0.01, D - 0.4], 0.014, "#8b84a0");
++      flat([[sx - 0.26, 0.98, D - 0.6], [sx - 0.26, 1.32, D - 0.45], [sx + 0.26, 1.32, D - 0.45], [sx + 0.26, 0.98, D - 0.6]], "#7d7597");
++      flat([[sx - 0.2, 1.01, D - 0.61], [sx - 0.2, 1.29, D - 0.48], [sx + 0.2, 1.29, D - 0.48], [sx + 0.2, 1.01, D - 0.61]], "#ffffff");
++    }
++    for (const z of [2.0, 5.4]) box([W - 0.52, 0, z], [W - 0.14, 0.4, z + 0.1], "#b9b2c9");
++    box([W - 0.6, 0.4, 1.8], [W - 0.08, 0.47, 5.7], "#e3b185");
++    [5.92, 6.12, 6.3].forEach((z, i) => rod([W - 0.3, 0, z], [W - 0.3, 0.24, z], 0.045, [o.c1, "#8fd3f2", o.c2][i]!));
++  };
+@@ -217,0 +284,4 @@ export function practice(x: C2, w: number, h: number, dpr: number, t: number, e:
++    if (o.sing) {
++      music();
++      return;
++    }
+@@ -256 +326 @@ export function practice(x: C2, w: number, h: number, dpr: number, t: number, e:
+-  if (trace(pane)) {
++  if (!o.sing && trace(pane)) {
+--- a/src/art/press.ts
++++ b/src/art/press.ts
+@@ -89 +89 @@ function table(x: C2, w: number, h: number, half: number, top: number, s: number
+-const telling = (t: number, id: number): Pose => {
++export const telling = (t: number, id: number): Pose => {
+--- a/src/audio/speech.ts
++++ b/src/audio/speech.ts
+@@ -2 +2 @@ import type { Idol } from "../game/core.ts";
+-import { pitchOf, tag, voiceOf } from "../game/speech.ts";
++import { pitchOf, print, tag, voiceOf } from "../game/speech.ts";
+@@ -67,0 +68,14 @@ export async function speak(c: AudioContext | undefined, i: Who, lines: string[]
++  // Two people with the same recordings still sound like two people
++  const own = i.v ? undefined : print(i);
++  const out = c.createGain();
++  out.gain.value = 1.5;
++  out.connect(c.destination);
++  let into: AudioNode = out;
++  for (const [type, f, db] of own ? ([["peaking", own.at, own.mid], ["highshelf", 4200, own.high]] as const) : []) {
++    const q = c.createBiquadFilter();
++    q.type = type;
++    q.frequency.value = f;
++    q.gain.value = db;
++    q.connect(into);
++    into = q;
++  }
+@@ -74 +87,0 @@ export async function speak(c: AudioContext | undefined, i: Who, lines: string[]
+-    const g = c.createGain();
+@@ -77,2 +90 @@ export async function speak(c: AudioContext | undefined, i: Who, lines: string[]
+-    g.gain.value = 1.5;
+-    s.connect(g).connect(c.destination);
++    s.connect(into);
