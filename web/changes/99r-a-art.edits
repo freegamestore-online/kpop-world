@@ -1,0 +1,1249 @@
+# Small exact replacements, put in last: the - text stands in that file exactly once and becomes the + text.
+
+@ src/art/people.ts
+
+-SKINS } from
++SKINS, TURTLENECK } from
+
+-.052, 0.045 - u * 0.048,
++.064, 0.045 - u * 0.05,
+
+-.078], () => [0.0016, 0.0016]
++.087], () => [0.0021, 0.0021]
+
+-.0075], [0.0062, -0.005], [0.0072, 0], [0.0062, 0.005], [0.0005, 0.0075]], [0.05 * wide, -0.004, 0.1]
++.0095], [0.0078, -0.006], [0.009, 0], [0.0078, 0.006], [0.0005, 0.0095]], [0.038 * wide, -0.007, 0.109]
+
+-.top;
+-  c
++.top === TURTLENECK ? 9 : fit.top;
++  c
+
+-; flare?:
++; /** A round neckline: 1 in its own colour, 2 in the second. */ neck?:
+
+-;
+-  // A close collar under loose tops, so the neckline sits well
+-  const crew: Cloth = { m: "dress", tex: "dress", c: c1, c2, sleeve: girl ? 0.15 : 0.18, hem: J("neck")[1] - 0.075, topY: J("neck")[1] - 0.012, fat: 0.004 };
+-  c
++;
++  c
+
+-;
+-  const denim = !stage ? "#6f8fc4" : luma(c3) < 0.3 ? "#3a435f" : "#8ba6d3";
+-  if (stage || comfy) {
+-    const tuck = waist - 0.004;
+-    const near = { m: "fitted", r
++;
++  const c4 = fit.c4 ?? (stage ? c3 : c2);
++  // Dark or washed, never bright blue
++  const denim = !stage ? "#7f97bd" : luma(c3) < 0.3 ? "#39435c" : "#a7bbd6";
++  const none9 = { r
+
+-, topY: throat - 0.018, c: c1, c2, c3, fat: 0, hem: tuck, pat: fit.pat > 3 && fit.pat < 6 ? 0 : fit.pat, gold };
+-    const wide = comfy ? { ...near, m: "hoodie", fat: -0.004, hem: undefined } : { ...near, m: "jacket", hem: waist - 0.055 };
+-    const high = girl ? { ...crew, topY: none } : crew;
+-    /
++, c: c1, c2, c3: c4, gold } as const;
++  /** A garment with a clean round neckline: the cloth itself, and the smooth top of it over the shoulders. Band 2 has the second colour, 0.6 is bare, under a shirt collar. */
++  const knit = (q: Partial<Cloth> & { m: string }, band = 1) => {
++    const main: Cloth = { ...none9, runs: ["cloth"], neck: 3, fat: 0, ...q };
++    wear.push(main, { ...main, m: `yoke-${q.m}`, runs: undefined, tex: "plain", neck: band, hem: undefined, trim: 0 });
++  };
++  const cuffs = wrist - 0.024;
++  // Tucked in, the cloth narrows to slip under the belt. Loose, it ends in a straight line over the hips
++  const tuck = { m: "fitted", hem: waist - 0.006, bulk: [-0.06, waist + 0.12] as [number, number] };
++  const loose = { m: "loose", hem: long ? waist - 0.016 : waist - (girl ? 0.05 : 0.06) };
++  const own = { m: "tee", fat: -0.004 };
++  const body = comfy || !stage ? own : loose;
++  /
+
+-shirt
+-    const
++shirt
++  const
+
+-.13 : 0.16,
++.082 : 0.104,
+
+-.05 : 0.062), fat: 0.004 });
+-    c
++.041 : 0.047), fat: 0.004 });
++  const shirt = (q: Partial<Cloth>, c = c1) => { knit({ c, sleeve: cuffs, ...tuck, ...q }, 0.6); wear.push(collar(c)); };
++  const pat = fit.pat > 3 && fit.pat < 6 && stage ? 0 : fit.pat;
++  c
+
+-;
+-    if (top === 0) { sleeve = elbow - (comfy ? 0.01 : 0.02); wear.push(comfy ? { ...wide, sleeve } : { ...near, cut: 16 }, crew); }
+-    else if (top === 1) wear.push({ ...near, cut: 11, sleeve: wrist - 0.01 }, collar(c1), { m: "bow", tex: "bow", c: c3, c2: c3 });
+-    else if (top === 2) wear.push({ ...near, cut: 15, cloth: 1 }, high);
+-    else if (top === 3) wear.push({ ...wide, runs: undefined, topY: undefined, m: "hoodie", tex: "hoodie", cut: 15 });
+-    else if (top === 4) wear.push({ ...near, cut: 11, cloth: 3, sleeve: wrist - 0.01 }, collar(c1));
+-    else if (top === 5) { sleeve = elbow - (girl ? 0.02 : 0.05); wear.push({ m: "shirt", tex: "shirt", c: c1, c2: light(c2, 0.85), mask: 1, pat: fit.pat, hem: 0 }); }
+-    else if (top === 6) { sleeve = elbow - 0.03; wear.push({ ...near, pat: 6, c3: light(c1, 0.8), shine: 0.3, cloth: 3 }, crew); }
+-    else if (top === 7) { sleeve = elbow - 0.01; wear.push({ ...wide, badge: fit.tag ? 0 : 4, cuff: arms + 0.05, trim: 0.016, pat: 0 }, { ...crew, c: fit.tag ? c1 : c2 }); }
+-    else if (top === 8) wear.push({ ...near, c: pale, c3: luma(c2) < 0.6 ? c2 : c3, cut: 10, pat: 0, sleeve: wrist - 0.01 }, collar(pale));
+-    else if (top === 9) wear.push({ ...wide, tex: comfy ? "hoodie" : "tee", cut: 15 }, crew);
+-    // Two halves, raglan sleeves, and a slanted cut. Every second person wears it the other way round
+-    else if (top > 10) wear.push({ ...near, cut: top + 6, pat: 0, more: id % 2, sleeve: wrist - 0.008 }, { ...crew, cut: top + 6, more: id % 2, c3 });
+-    else wear.push({ ...near, cut: 12, pat: 0 }, { ...crew, cut: 12, c3 });
+-  } else i
++;
++  i
+
+-; wear.push({ m: "hoodie", runs: ["cloth"], topY: J("neck")[1] - 0.018, tex: "tee", c: c1, c2, sleeve, badge: fit.p
++; knit({ ...body, sleeve, pat, cut: stage ? 16 : 0, badge: stage || comfy || p
+
+-1, pat: fit.pat, fat: -0.004 }, crew); }
+-  e
++1 }); }
++  else if (top === 1 && (stage || comfy)) { shirt({ cut: 11 }); wear.push({ m: "bow", tex: "bow", c: c4, c2: c4 }); }
++  else if (top === 3) wear.push({ ...none9, runs: long ? ["cloth", "hood"] : undefined, m: "hoodie", tex: "hoodie", c3: c4, cut: stage || comfy ? 15 : 0, pat: stage ? 0 : pat, sleeve: cuffs, badge: stage || comfy || pat ? 0 : girl ? 1 + (id % 2) : 1 });
++  else if (top === 4) shirt({ cut: 11, cloth: 3 });
++  e
+
+-{
+-    sleeve = elbow - 0.02;
+-    wear.push({ m
++{
++    sleeve = elbow - (girl ? 0.02 : 0.05);
++    wear.push({ m
+
+-c2, 0.75
++c2, stage ? 0.85 : 0.75
+
+-t ? 1 : fit.p
++t && !stage ? 1 : p
+
+-} else if (!girl && (top === 2 || top === 6)) {
+-    if (top === 6) sleeve = elbow - 0.02;
+-    wear.push({ m: "hoodie", runs: ["cloth"], topY: J("neck")[1] - 0.018, tex: "tee", c: c1, c2, sleeve, fat: -0.004, pat: top === 6 ? 6 : fit.pat, c3: top === 6 ? light(c1, 0.8) : undefined, shine: top === 6 ? 0.25 : 0 }, crew);
+-  } else if (top === 2) wear.push({ m: "dress", tex: "dress", c: c1, c2, hem: waist, fat: 0.002, pat: fit.pat });
+-  else if (top === 3) wear.push({ m: "hoodie", runs: long ? ["cloth", "hood"] : undefined, tex: "hoodie", c: c1, c2, pat: fit.pat, badge: fit.pat ? 0 : girl ? 1 + (id % 2) : 1, trim: 0.0 });
+-  else if (top === 4) { sleeve = wrist - 0.03; wear.push({ m: "dress", tex: "frill", c: c1, c2, mask: 1, sleeve, hem: waist + 0.015, fat: 0.003, pat: fit.pat }); }
+-  e
++} e
+
+-.09; wear.push({ m: "dress", tex: "dress", c: c1, c2, sleeve, hem: waist, topY: J("neck")[1] - 0.012, fat: 0.004,
++.03; knit({ ...(stage ? tuck : own), sleeve,
+
+-.25 }); }
+-  else {
++.3, cloth: 3 }); }
++  else if (top === 7) {
+
+-; wear.push({ m: "hoodie", runs: ["cloth"], topY: J("neck")[1] - 0.018, tex: "hoodie", c: c1, c2, sleeve, badge: 4, pat: fit.pat, cuff: J("leftUpperArm")[0] + 0.05, trim: 0.018 }, { ...crew, c: c2 }); }
+-  c
++; knit({ ...body, sleeve, c3: undefined, badge: fit.tag ? 0 : 4, cuff: elbow - 0.045, trim: 0.016 }, fit.tag ? 1 : 2); }
++  else if (top === 8) shirt({ c3: luma(c2) < 0.6 ? c2 : c4, cut: 10 }, pale);
++  else if (top === 10) knit({ ...body, cut: 12, sleeve: cuffs });
++  // Two halves, raglan sleeves, a slanted cut, and the three newer ones. Every second person wears them the other way round
++  else if (top > 10) knit({ ...body, cut: top + 6, more: id % 2, sleeve: cuffs }, top === 14 || top === 12 ? 2 : 1);
++  else knit({ ...body, tex: stage ? "tee" : "hoodie", cut: 15, sleeve: cuffs });
++  c
+
+-= { m: "jacket", runs: ["cloth"], tex: "tee", c: c2, c2: c3, c3, fat: 0.009, topY: throat - (girl ? 0.002 : 0.008), sleeve: wrist - 0.012, gold };
+-  if (fit.coat === 1) wear.push({ ...jacket, cut: 1, hem: waist - 0.13,
++= (q: Partial<Cloth>, band = 1) => knit({ m: "jacket", c: c2, c2: c4, c3: c4, fat: 0.009, sleeve: wrist - 0.026, open: 0.055, ...q }, band);
++  if (fit.coat === 1) jacket({ cut: 1, hem: waist - 0.1,
+
+-2) wear.push({ ...jacket, cut
++2) jacket({ cut
+
+-.055, open: 0.055 })
++.05 }, 2)
+
+-) wear.push({ ...jacket, c: dark(c2, 0.6),
++) jacket({ c: luma(c2) > 0.3 ? dark(c2, 0.5) : c2,
+
+-4) wear.push({ ...jacket, cut
++4) jacket({ cut
+
+-) wear.push({ ...jacket, c:
++) jacket({ c:
+
+-5, open: 0.055 }
++5 }
+
+-6) wear.push({ ...jacket, cut
++6) jacket({ cut
+
+-2 }, { ...crew, c: c2, topY: throat + 0.004, fat: 0.016, cut: 6, gold }
++2, open: 0 }
+
+-7) wear.push({ ...jacket, cut
++7) jacket({ cut
+
+-gold: 1 });
+-  else
++gold: 1 }, 2);
++  else
+
+-8) wear.push({ ...jacket, cut
++8) jacket({ cut
+
+-) wear.push({ ...jacket, c
++) jacket({ c
+
+-.02, gold: 0 });
+-  c
++.006, gold: 0 });
++  // Cardigan, racing jacket, varsity jacket, suit jacket with a thin line along its edges
++  else if (fit.coat === 10) jacket({ cut: 23, cloth: 1, hem: waist - 0.045 }, 2);
++  else if (fit.coat === 11) jacket({ c3: luma(c1) > luma(c2) ? c1 : c4, cut: 24, cloth: 3, hem: waist - 0.045, open: 0.045 }, 2);
++  else if (fit.coat === 12) jacket({ c2: Math.abs(luma(c1) - luma(c2)) > 0.18 ? c1 : light(c2, 0.8), cut: 25, hem: waist - 0.045 });
++  else if (fit.coat === 13) jacket({ cut: 26, hem: waist - 0.08, open: 0.06 });
++  c
+
+-& top !== 3 && top !== 5 && top !== 7 && top !== 9;
++& (top === 1 || top === 4 || top === 6 || top === 8);
+
+-124 });
+-  else i
++124 });
++  else if (fit.bottom === 13) wear.push({ ...legs, c: low, c2, bulk: BAGGY, fat: 0.004, more: tucked ? 3 : 2 });
++  else if (fit.bottom === 14) wear.push({ ...legs, c: low, c2: low === c2 ? c1 : c2, c3: c4, bulk: BAGGY, fat: 0.004, cut: 27, more: (tucked ? 1 : 0) + (id % 2 ? 4 : 0) });
++  else if (fit.bottom === 15) wear.push({ ...legs, c: denim, c2: luma(denim) < 0.4 ? "#7e90b4" : "#dfe8f3", c3: "#f0d9ae", bulk: BAGGY, fat: 0.004, cloth: 2, cut: 28 });
++  else if (fit.bottom === 16) wear.push({ ...legs, c: low, c2, c3: c4, bulk: [0.034, 0.84], fat: 0.004 });
++  else i
+
+-, 0.35), bulk
++, 0.3), bulk
+
+-.flare ?
++.neck ?
+
+-172, 0);
+-  s
++172, J("leftUpperArm")[1]);
++  s
+
+-;
+-    if (!girl && (top === 0 || top === 2 || top === 6 || top === 7)) skin(l, throat - (top === 2 ? -0.03 : 0.004), top === 7 ? c2 : c1, 0.0045, [throat - 0.052, 9], 0, 0.128);
+-    f
++;
++    f
+
+-= "jacket" ?
++= "loose" ?
+
+-;
+-    if (a) extra(a, ["", c2, c2,
++;
++    if (fit.mic && fit.acc !== 6) extra("mic", "#2f2a38", 0.4);
++    // A hat in a pale colour looks grey, so it takes the strongest colour of the outfit
++    const hat2 = [c2, c1, fit.c4 ?? c2, "#2f2a38"].find((c) => luma(c) < 0.82) ?? c2;
++    if (a) extra(a, ["", hat2, hat2,
+
+-f3d27a", c2, "#
++f3d27a", hat2, "#
+
+@ src/art/tailor.ts
+
+-from: number): Piece {
++from: number, hands: Map<number, number>): Piece {
+
+-c[0], x)
++c[0], x)) * mix(1, 0.84, ease(c[0] - 0.09, c[0] - 0.03, x)
+
+-s;
+-  });
+-  return {
++s;
++  });
++  // The end of a sleeve follows the forearm, so it stays a neat tube when the hand turns
++  return { ...p, pos, nor: normals(pos, p.idx), jnt: Array.from(p.jnt, (j) => hands.get(j) ?? j) };
++}
++
++/** Lets the cloth settle onto the shoulders and the base of the neck, so a round neckline lies flat instead of standing away. */
++function settle(p: Piece, body: Piece, throat: number, near: number, far: number): Piece {
++  const pos = p.pos.slice();
++  const pts: number[] = [];
++  for (let i = 0; i < body.pos.length; i += 3) if (body.pos[i + 1]! > throat - 0.17 && body.pos[i + 1]! < throat + 0.06 && Math.abs(body.pos[i]!) < 0.2) pts.push(i);
++  for (let i = 0; i < pos.length; i += 3) {
++    const [x, y, z] = [pos[i]!, pos[i + 1]!, pos[i + 2]!];
++    const w = (1 - ease(near, far, Math.hypot(x, (z + 0.01) * 1.05))) * ease(throat - 0.13, throat - 0.05, y);
++    if (w <= 0) continue;
++    // How far it stands from the skin, by the few nearest places on it
++    const best: [number, number][] = [];
++    for (const j of pts) {
++      const d = (body.pos[j]! - x) ** 2 + (body.pos[j + 1]! - y) ** 2 + (body.pos[j + 2]! - z) ** 2;
++      if (best.length < 7) { best.push([d, j]); best.sort((a, b) => a[0] - b[0]); }
++      else if (d < best[6]![0]) { best[6] = [d, j]; best.sort((a, b) => a[0] - b[0]); }
++    }
++    let [sum, off] = [0, 0];
++    const n: V3 = [0, 0, 0];
++    for (const [d, j] of best) {
++      const m = [0, 1, 2].map((k) => body.nor[j + k]!) as V3;
++      const l = Math.hypot(...m) || 1;
++      const k = 1 / (d + 1e-5);
++      sum += k;
++      off += k * (((x - body.pos[j]!) * m[0] + (y - body.pos[j + 1]!) * m[1] + (z - body.pos[j + 2]!) * m[2]) / l);
++      for (let q = 0; q < 3; q++) n[q]! += (k * m[q]!) / l;
++    }
++    const l = Math.hypot(...n) || 1;
++    const go = Math.max(0, off / sum - 0.007) * w;
++    for (let q = 0; q < 3; q++) pos[i + q]! -= (n[q]! / l) * go;
++  }
++  return {
+
+-idx) };
+-}
+-
+-/** A
++idx) };
++}
++
++/**
++ * The top of a garment: one smooth shell over the shoulders, from the neck down to the upper chest.
++ * The stock cloth is torn and creased there, so this lies over it and gives every top a clean round neckline.
++ */
++function yoke(cloth: Piece, body: Piece, throat: number): Piece {
++  const c: V3 = [0, throat - 0.12, -0.012];
++  const [na, ne] = [48, 16];
++  type Tri = { p: V3; u: V3; v: V3; i: number };
++  const tris = (p: Piece): Tri[] => {
++    const out: Tri[] = [];
++    const run = p.runs.find((r) => r[0] === "cloth");
++    const [from, many] = run ? [run[1], run[2]] : [0, p.idx.length];
++    const at = (i: number): V3 => [p.pos[i * 3]!, p.pos[i * 3 + 1]!, p.pos[i * 3 + 2]!];
++    for (let f = from; f < from + many; f += 3) {
++      const [a, b, d] = [at(p.idx[f]!), at(p.idx[f + 1]!), at(p.idx[f + 2]!)];
++      if (Math.max(a[1], b[1], d[1]) < c[1] - 0.05 || Math.min(Math.abs(a[0]), Math.abs(b[0]), Math.abs(d[0])) > 0.24) continue;
++      out.push({ p: a, u: [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v: [d[0] - a[0], d[1] - a[1], d[2] - a[2]], i: p.idx[f]! });
++    }
++    return out;
++  };
++  const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
++  const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
++  /** The furthest place a line from the middle of the chest meets the piece. */
++  const hit = (list: Tri[], d: V3): [number, number] => {
++    let [far, who] = [0, -1];
++    for (const t of list) {
++      const h = cross(d, t.v), det = dot(t.u, h);
++      if (Math.abs(det) < 1e-10) continue;
++      const s: V3 = [c[0] - t.p[0], c[1] - t.p[1], c[2] - t.p[2]];
++      const a = dot(s, h) / det;
++      if (a < 0 || a > 1) continue;
++      const q = cross(s, t.u), b = dot(d, q) / det;
++      if (b < 0 || a + b > 1) continue;
++      const k = dot(t.v, q) / det;
++      if (k > far && k < 0.27) [far, who] = [k, t.i];
++    }
++    return [far, who];
++  };
++  const [tc, tb] = [tris(cloth), tris(body)];
++  const dir = (r: number, a: number): V3 => {
++    const [e, t] = [(0.3 + (r / ne) * 1.12), (a / na) * Math.PI * 2];
++    return [Math.sin(t) * Math.cos(e), Math.sin(e), Math.cos(t) * Math.cos(e)];
++  };
++  const id = (r: number, a: number) => r * na + ((a + na) % na);
++  const dist: number[] = [], under: number[] = [], who: [Piece, number][] = [];
++  for (let r = 0; r <= ne; r++) for (let a = 0; a < na; a++) {
++    const d = dir(r, a);
++    const [o, i] = hit(tc, d), [s, j] = hit(tb, d);
++    // Close to the neck it lies on the skin, further down it lies on the cloth
++    const y = (n: number) => c[1] + d[1] * n;
++    const line = throat - 0.426 * (d[2] * (s || o) + c[2]) + 1.3 * (d[0] * (s || o)) ** 2 - 0.0095;
++    const low = ease(0, 0.055, line - y(s || o));
++    const on = s && o ? mix(s + 0.005, Math.max(o, s + 0.005), low) : s ? s + 0.005 : o;
++    dist.push(on);
++    under.push(s);
++    who.push(i >= 0 && (j < 0 || low > 0.5) ? [cloth, i] : j >= 0 ? [body, j] : [cloth, -1]);
++  }
++  // Holes take the mean of what is around them
++  for (let n = 0; n < 40 && dist.some((d) => !d); n++) {
++    const was = dist.slice(), whom = who.slice();
++    for (let r = 0; r <= ne; r++) for (let a = 0; a < na; a++) if (!was[id(r, a)]) {
++      const by = [id(r, a - 1), id(r, a + 1), ...(r ? [id(r - 1, a)] : []), ...(r < ne ? [id(r + 1, a)] : [])].filter((k) => was[k]);
++      if (!by.length) continue;
++      dist[id(r, a)] = by.reduce((m, k) => m + was[k]!, 0) / by.length;
++      who[id(r, a)] = whom[by[0]!]!;
++    }
++  }
++  // It moves with the same bones as the cloth, shared out softly so that no spot tears away from the next
++  let pull = who.map(([p, i]) => {
++    const m = new Map<number, number>();
++    for (let q = 0; q < 4; q++) { const w = p.wgt[Math.max(0, i) * 4 + q]!; if (w) m.set(p.jnt[Math.max(0, i) * 4 + q]!, w / 255); }
++    return m;
++  });
++  for (let n = 0; n < 7; n++) {
++    const was = dist.slice(), held = pull;
++    pull = held.map(() => new Map<number, number>());
++    for (let r = 0; r <= ne; r++) for (let a = 0; a < na; a++) {
++      const by = [id(r, a - 1), id(r, a + 1), id(Math.max(0, r - 1), a), id(Math.min(ne, r + 1), a)];
++      dist[id(r, a)] = was[id(r, a)]! * 0.4 + by.reduce((m, k) => m + was[k]!, 0) * 0.15;
++      const mine = pull[id(r, a)]!;
++      for (const [k, f] of [[id(r, a), 0.4], ...by.map((b) => [b, 0.15])] as [number, number][]) for (const [j, w] of held[k]!) mine.set(j, (mine.get(j) ?? 0) + w * f);
++    }
++  }
++  // Where the smoothing pulled it into the skin, it comes out again, together with what is around it
++  let out = dist.map((d, k) => (under[k] ? Math.max(0, under[k]! + 0.005 - d) : 0));
++  for (let n = 0; n < 4; n++) {
++    const was = out;
++    out = was.map((v, k) => {
++      const [r, a] = [Math.floor(k / na), k % na];
++      const by = [id(r, a - 1), id(r, a + 1), id(Math.max(0, r - 1), a), id(Math.min(ne, r + 1), a)].map((q) => was[q]!);
++      return n < 2 ? Math.max(v, ...by.map((q) => q * 0.96)) : v * 0.4 + by.reduce((m, q) => m + q, 0) * 0.15;
++    });
++  }
++  const pos: number[] = [], uv: number[] = [], idx: number[] = [], jnt: number[] = [], wgt: number[] = [];
++  for (let r = 0; r <= ne; r++) for (let a = 0; a < na; a++) {
++    const d = dir(r, a);
++    // Its lower edge slips under the cloth, so no line shows where they meet
++    const k = dist[id(r, a)]! + out[id(r, a)]! + mix(-0.007, 0.0035, ease(0, 3.2, r));
++    pos.push(c[0] + d[0] * k, c[1] + d[1] * k, c[2] + d[2] * k);
++    uv.push(a / na, r / ne);
++    // Round the neck it follows the chest alone, so the neckline keeps its shape whatever the arms do
++    const arms = ease(0.075, 0.155, Math.abs(d[0] * k));
++    const held = new Map([...pull[id(r, a)]!].map(([j, w]) => [j, w * arms]));
++    for (const [j, w] of pull[id(5, 0)]!) held.set(j, (held.get(j) ?? 0) + w * (1 - arms));
++    const top = [...held].sort((m, n) => n[1] - m[1]).slice(0, 4);
++    const all = top.reduce((n, q) => n + q[1], 0) || 1;
++    for (let q = 0; q < 4; q++) { jnt.push(top[q]?.[0] ?? 0); wgt.push(Math.round(((top[q]?.[1] ?? 0) / all) * 255)); }
++    if (r < ne) { const [w, x, y, z] = [id(r, a), id(r, a + 1), id(r + 1, a), id(r + 1, a + 1)]; idx.push(w, x, y, y, x, z); }
++  }
++  const [P, I] = [new Float32Array(pos), new Uint16Array(idx)];
++  return { pos: P, nor: normals(P, I), uv: new Float32Array(uv), idx: I, jnt, wgt, runs: [["all", 0, idx.length]] };
++}
++
++/** A
+
+-girl";
+-  const
++girl";
++  const bones = Object.keys(joints);
++  const hands = new Map(["left", "right"].map((k) => [bones.indexOf(`${k}Hand`), bones.indexOf(`${k}LowerArm`)] as [number, number]));
++  const
+
+-hoodie] = [
++hoodie, skin] = [
+
+-hoodie")];
+-  i
++hoodie"), get("skin")];
++  const flat = (p: Piece) => (skin ? settle(p, skin, throat, girl ? 0.07 : 0.08, girl ? 0.115 : 0.13) : p);
++  i
+
+-0.16) : s
++0.16, hands) : s
+
+-0.19);
+-  i
++0.19, hands);
++  i
+
+-.051, 0.035, 0.14)
++.05, 0.033, 0.14, hands)
+
+-.062, 0.041, 0.17)
++.061, 0.039, 0.17, hands)
+
+-fitted = trim
++fitted = flat(trim
+
+-.046, 0.031, 0.13)
++.045, 0.029, 0.13, hands)
+
+-.056, 0.041, 0.16)
++.055, 0.037, 0.16, hands)
+
+-16);
+-  }
+-  f
++16));
++    out.loose = flat(out.jacket);
++    out.tee = flat(hoodie);
++  }
++  if (skin) for (const n of ["fitted", "loose", "tee", "jacket"]) if (out[n]) out[`yoke-${n}`] = yoke(out[n]!, skin, throat);
++  f
+
+-4 Z;
+-float
++4 Z;
++// How far below a round neckline this spot is, along the cloth
++float brim(vec3 m){ vec3 g=vec3(-2.6*R.x,1.,.426); float e=R.y-Q.y+.426*R.z-1.3*R.x*R.x+.0095; return -e/max(.25,length(g-m*dot(g,m))); }
++float
+
+-p,float flare)
++p)
+
+-)+flare*max(0.,.95-R.y);
++);
+
+-4.5)) return
++4.5)||cut>25.5) return
+
+-v));
+- if
++v));
++ if(cut>22.5&&cut<23.5) return open*(.35+1.05*smoothstep(.42,1.,v));
++ if
+
+-k==4.){ /
++k==4.||k==26.){ /
+
+-));
+-  }
+-  if
++));
++   if(k==26.){ if(v>.27&&e<0.) b=mix(b,C1*(b/max(C2,vec3(.04))),1.); b=mix(b,C3,max(edge(e,.009)*step(.27,v),on(ax-cut-.0045))); b=mix(b,C3,edge(box(p,vec2(Q.z*.62,Q.x+tall*.52),vec2(Q.z*.17,.005)),.007)); }
++  }
++  if(k==26.){ b=mix(b,C3,edge(ax-X.x+.03,.008)*sl); if(body) b=mix(b,C3,step(R.y,X.y+.006)); }
++  if
+
+-ax,.12));
++ax,.085));
+
+-(M.y-.72),.13)
++(R.z+.012),.011)*step(Q.w,R.y)
+
+-{ if(e<0.) b=b*1.4+.05;
++{ float z=step(ax,.118); if(e<0.) b=mix(b,b*1.4+.05,z);
+
+-008)); }
++008)*z); }
+
+-R.y)));
+-  i
++R.y)*step(ax,.085)));
++  i
+
+-{ float e=R.y-(Q.y-.075+ax*.35); b=mix(b,low,edge(e,.007)*step(ax,.085)*.8);
+-   i
++{
++   i
+
+--.045)*step
++-.02)*step
+
+-.03,ax)*sl); if(body) b=mix(b,C3*g,step(Q.y-.03,R.y));
+- }
++.014,ax)*sl);
++ }
+
+-==14.){ /
++==14.||k==27.||k==28.){ /
+
+-}
+-  if(Z.w>1.5
++}
++  if(k==27.) b=mix(b,mix(b,C2*(b/max(C1,vec3(.04))),1.),step(0.,(Z.w>3.5?-1.:1.)*R.x));
++  if(k==27.) b=mix(b,C3,edge(ax-.142,.010)*step(R.y,Q.x-.03));
++  if(k==28.){ b=mix(b,C2*(b/max(C1,vec3(.04))),step(R.y,Q.x-.33+.10*sin(ax*22.))*step(.085,ax)); b=mix(b,C3,.8*edge(R.y-(Q.x-.33+.10*sin(ax*22.)),.006)*step(.085,ax)); b=mix(b,C3,.8*edge(ax-.085,.005)*step(R.y,Q.x-.24)); }
++  float w4=Z.w>3.5?Z.w-4.:Z.w;
++  if(w4>1.5
+
+-(Z.w>.5&&abs(Z.w-
++(w4>.5&&abs(w4-
+
+-.&&fr) b=mix(b,metal,edge(R.y-(Q.y-.085+ax*ax*9.),.005)*step(ax,.075));
+- e
++.) b=mix(b,low,edge(ax-X.x+.022,.005)*sl*.5+edge(R.y-X.y-.018,.005)*(1.-sl)*.5);
++ else if(k==20.){ // a short tee over a long striped one
++  float e=ax-X.x*.56; float g=b.r/max(C1.r,.04); if(arm&&e>0.){ b=mix(C2,C3,step(.62,fract(ax*30.)))*g; b*=mix(.62,1.,smoothstep(0.,.022,e)); }
++  b=mix(b,low,edge(e+.018,.005)*sl*.45); if(body) b=mix(b,low,edge(R.y-X.y-.018,.005)*.45);
++  if(R.z>0.&&body){ vec2 e2=(R.xy-vec2(0.,Q.x+tall*.56))*9.; if(Z.w<.5) b=mix(b,C3*g,1.-smoothstep(0.,.06,star(e2*1.1))); else b=mix(b,C3*g,max(on(abs(R.y-Q.x-tall*.60)-.010),on(abs(R.y-Q.x-tall*.60+.030)-.005))*step(ax,.058)); }
++ }
++ else if(k==21.){ // a lace edge across the chest and three small bows
++  float g=b.r/max(C1.r,.04); float l=.60+.022*abs(sin(R.x*75.)); if(body){ b=mix(b,C2*g,step(l,v)); b*=1.-.22*edge(v-l,.05); }
++  b=mix(b,C2*g,step(X.x-.026+.0*.006*abs(sin(atan(R.y-1.,R.z)*6.)),ax)*sl); b=mix(b,low,edge(ax-X.x+.032,.005)*sl*.4);
++  if(fr) for(int i=0;i<3;i++){ vec2 c=vec2(0.,Q.x+tall*(.50-.17*float(i))); vec2 w=vec2(ax,R.y-c.y); float z=max(abs(w.y)-(.004+w.x*.40),w.x-.031+w.y*w.y*30.); z=min(z,length(w)-.0058); b=mix(b,low,on(z-.0035)*.5); b=mix(b,C3*(.8+.25*d),on(z)); }
++ }
++ else if(k==22.){ // side panels with bright seams
++  float g=b.r/max(C1.r,.04); if(body){ float e=x-(.60-.20*sin(v*3.0)); b=mix(b,C2*g,on(-e*Q.z)); b=mix(b,C3,edge(e*Q.z,.0075)); if(fr) b=mix(b,C3,on(box(R.xy,vec2(.045*(Z.w>.5?-1.:1.),Q.x+tall*.70),vec2(.020,.0045)))); }
++  else { b=mix(b,C2*g,1.); b=mix(b,C3,step(X.x-.010,ax)); }
++ }
++ else if(k==23.){ // cardigan: a ribbed band along every edge, and buttons
++  float r=max(step(R.y,X.y+.036)*(1.-sl),step(X.x-.036,ax)*sl); if(fr) r=max(r,on(ax-cut-.021)); b=mix(b,C2*(.86+.1*sin((arm?R.y:r>0.&&R.y>X.y+.036?R.y:R.x)*520.)),r);
++  if(fr) for(int i=0;i<4;i++){ float y=Q.x+tall*(-.05+.17*float(i)); float q=length(p-vec2(cut+.0105,y)); b=mix(b,mix(b*.75,vec3(1.),.75),on(q-.0068)*step(y,Q.x+tall*.55)); }
++ }
++ else if(k==24.){ // racing jacket: panels, stripes, a zip and a small patch
++  float g=.55+.55*d; if(arm){ float t=abs(R.z+.012); float u=step(Q.w,R.y); b=mix(b,C3*g,step(t,.014)*u); b=mix(b,C2*g,edge(t-.018,.007)*u); } else { float e=v-.60-.10*x; b=mix(b,C3*g,on(-e*tall)*step(v,.93)*step(.60,v)); b=mix(b,C2*g,edge(e*tall+.012,.014)); b=mix(b,low,step(R.y,X.y+.026)*.5); if(fr) b=mix(b,C2*g,on(box(p,vec2(Q.z*.62,Q.x+tall*.40),vec2(.026,.011)))*step(0.,R.x)); }
++  b=mix(b,low,step(X.x-.024,ax)*sl*.6); if(fr) b=mix(b,metal,on(ax-cut-.0055));
++ }
++ else if(k==25.){ // varsity jacket: sleeves in another colour, striped ribs, snaps, a star patch
++  if(arm) b=C2*(.72+.42*d); float r=arm?ax-X.x+.036:X.y+.036-R.y; float z=step(0.,r); b=mix(b,C1*(.80+.14*sin((arm?R.y:R.x)*520.)),z); b=mix(b,C3,z*(step(.010,r)*step(r,.016)+step(.022,r)*step(r,.028)));
++  if(body) b=mix(b,low,edge(ax-.168,.006)); if(fr){ for(int i=0;i<4;i++) b=mix(b,C3,on(length(p-vec2(cut+.012,Q.x+tall*(.0+.21*float(i))))-.0068)); if(R.x>0.) b=mix(b,C3,1.-smoothstep(0.,.08,star((R.xy-vec2(Q.z*.60,Q.x+tall*.58))*19.))); b=mix(b,low,on(abs(box(vec2(ax-(R.y-Q.x)*.3,R.y),vec2(Q.z*.62,Q.x+.03),vec2(.004,.03)))-.0015)); }
++ }
++ e
+
+-.x-.022,ax)*
++.x-.012,ax)*
+
+-step(X.x-.024,ax)*sl)
++step(X.x-.012,ax)*sl)
+
+--.022,ax
++-.012,ax
+
+@ src/art/staff.ts
+
+-top: 2, c1
++top: 9, c1
+
+@ src/art/gl.ts
+
+-z,Y.w); i
++z); if(Y.w>.5&&Y.w<2.5&&K<2.&&ax>.166) discard; if(Y.w>.5&&K<2.&&brim(vec3(0.,1.,0.))<(Y.w>2.5?.034:X.w>0.?.009:Y.w<.8?-.012:0.)) discard; if(ink>0.&&K<2.&&R.y>Q.x&&ax<Q.z*1.25&&(R.z>.025||R.y>Q.y-.06)) discard; i
+
+-.z,0.)+.
++.z)+.
+
+-y,.86));
++y,.99));
+
+-.); b*=mix
++.); if(Y.w<.5||Y.w>2.5) b*=mix
+
+-y));
+-  if(
++y));
++  if(Y.w>.8&&Y.w<2.5&&K<2.){ float e=brim(M)-(X.w>0.?.009:0.); float n=on(e-.0125); b=mix(b,(Y.w>1.5?C2:C1)*(b/max(b,vec3(.04)))*(.90+.07*sin(atan(R.x,R.z+.012)*150.)),n); b*=1.-.22*edge(e-.0135,.0035); }
++  if(
+
+-hoodie") cut
++hoodie" || name === "skin") cut
+
+@ src/art/look.ts
+
+-; c3: string
++; c3: string; /** The small accent: trims, stripes, bows. */ c4?: string
+
+-: 1;
+-};
+-e
++: 1; /** A small microphone along the cheek, only while they perform. */ mic?: 1;
++};
++e
+
+-top"];
+-export
++top", "Layered tee", "Ribbon top", "Panel top"];
++export
+
+-vest"];
+-e
++vest", "Cardigan", "Racing jacket", "Varsity jacket", "Piped suit jacket"];
++e
+
+-trousers"];
+-/
++trousers", "Baggy cargos", "Two-tone baggy trousers", "Panel jeans", "Loose suit trousers"];
++/
+
+-f);
+-export
++f);
++/** The high collar is out too. Its place stays for the same reason, and a sweatshirt comes instead. */
++export const TURTLENECK = 2;
++export const noTurtle = <F extends { top: number }>(f: F): F => (f.top === TURTLENECK ? { ...f, top: 9 } : f);
++export
+
+-"];
+-/**
+- *
++"];
++/** Loud shoes from an audition stay at home. */
++const calmShoe = (c?: string) => {
++  const n = [1, 3, 5].map((k) => parseInt((c ?? "#ffffff").slice(k, k + 2), 16));
++  return Math.max(...n) - Math.min(...n) > 90 ? "#ffffff" : c;
++};
++/**
++ *
+
+-% 5]! };
+-}
++% 5]!, shoeC: calmShoe(f.shoeC) };
++}
+
+@ src/art/sets.ts
+
+-{ boards, city, s
++{ s
+
+-Where a concept
++Where each concept
+
+-n: the sky from top to floor, the ground, and what stands there. */
+-type Place = { sky: [string, string, string]; ground: string; what: "hills" | "town" | "disco" | "neon" | "wall" | "palace" | "beach" | "clouds" | "burst" | "wood" | "window" | "sea" | "pitch" | "snow" | "space" | "tale" };
+-/** In t
++n, in t
+
+-S: Place[] = [
+-  { sky: ["#8fd0f7", "#cfeafd", "#fff6da"], ground: "#a9dd9a", what: "hills" },
+-  { sky: ["#15121f", "#35284f", "#6a4a78"], ground: "#4a3f5e", what: "town" },
+-  { sky: ["#3b2a5c", "#c4527c", "#ffb27a"], ground: "#d9825f", what: "disco" },
+-  { sky: ["#141832", "#2b2f6a", "#7b3f9c"], ground: "#3a3f72", what: "neon" },
+-  { sky: ["#c98f6f", "#d9a583", "#e6bb98"], ground: "#a9a3a0", what: "wall" },
+-  { sky: ["#f3e7cf", "#f8efdd", "#fff8ea"], ground: "#d8bd8d", what: "palace" },
+-  { sky: ["#59c3e8", "#a8e4f2", "#fff0c9"], ground: "#f3d9a2", what: "beach" },
+-  { sky: ["#b9a6ec", "#e3cdf5", "#ffe3ee"], ground: "#e9d4f3", what: "clouds" },
+-  { sky: ["#c4142f", "#e0283c", "#ff5a3c"], ground: "#2a1a22", what: "burst" },
+-  { sky: ["#1c1838", "#3b2f66", "#5d7a6a"], ground: "#3c5148", what: "wood" },
+-  { sky: ["#fdf1e2", "#fff7ec", "#fffaf2"], ground: "#ead6bd", what: "window" },
+-  { sky: ["#c9e6ee", "#e9f3ee", "#fdeedd"], ground: "#f1e2c6", what: "sea" },
+-  { sky: ["#5aa9ee", "#9fd0f8", "#dff0ff"], ground: "#63b56d", what: "pitch" },
+-  { sky: ["#a9c2e6", "#d3e0f4", "#f6f3fb"], ground: "#f4f7fd", what: "snow" },
+-  { sky: ["#0f1233", "#2a2569", "#6a4fb0"], ground: "#8d90c4", what: "space" },
+-  { sky: ["#8fc2c9", "#cfe3c8", "#fbeac0"], ground: "#8fae6a", what: "tale" },
+-];
++S = ["clouds", "fire", "tunnel", "bubbles", "fruit"] as const;
+
+-r: number, c: string) {
+-  x.fillStyle = c
++r: number, c: string, turn = 0) {
++  x.fillStyle = c
+
+-sin((i * Math.PI) / 5) * r * (i % 2 ? 0.
++sin((i * Math.PI) / 5 + turn) * r * (i % 2 ? 0.
+
+-) / 5) * r
++) / 5 + turn) * r
+
+-;
+-  x.fill();
+-}
+-function ridge(x: C2, w: number, y: number, low: number, tall: number, n: number, c: string, k: number, sharp = false) {
+-  x.fillStyle = c;
+-  x.beginPath();
+-  x.moveTo(0, low);
+-  for (let i = 0; i <= n; i++) {
+-    const [a, b] = [(i / n) * w, y - at(i, k) * tall];
+-    if (sharp) x.lineTo(a, b);
+-    else x.quadraticCurveTo(a - w / n / 2, b - tall * 0.3, a, b);
+-  }
+-  x.lineTo(w, low);
+-  x
++;
++  x
+
+-}
+-function pine(x: C2, cx: number, foot: number, tall: number, c: string, snow = false) {
+-  for (let i = 0; i < 4; i++) {
+-    const [y, half] = [foot - tall * (0.12 + i * 0.22), tall * (0.27 - i * 0.055)];
+-    for (const [d, q] of [[0, c], ...(snow ? [[tall * 0.07, "#ffffff"]] : [])] as [number, string][]) {
+-      x.fillStyle = q;
+-      x.beginPath();
+-      x.moveTo(cx, y - tall * 0.3);
+-      x.lineTo(cx + half * (d ? 0.62 : 1), y - d);
+-      x.lineTo(cx - half * (d ? 0.62 : 1), y - d);
+-      x.fill();
+-    }
+-  }
+-}
+-function sea(
++}
++const parts = (c: string) => [1, 3, 5].map((k) => Number.parseInt(c.slice(k, k + 2), 16));
++/** How strong a colour is: greys, black and white are not. */
++const punch = (c: string) => Math.max(...parts(c)) - Math.min(...parts(c));
++/** The strongest of a concept's colours, which lights the place. */
++const bright = (cols: readonly string[]) => [...cols].sort((a, b) => punch(b) - punch(a))[0]!;
++
++/** The place for a concept in the colours that were chosen, with room for a group to stand. */
++export function place(x: C2, w: number, h: number, concept: number, cols: readonly string[]) {
++  const what = PLACES[concept] ?? PLACES[0];
++  still(x, `place ${what} ${cols.join()}`, w, h, (y) => PAINT[what](y, w, h, h * 0.74, Math.min(w, h * 1.1), cols));
++}
++type Paint = (
+
+-, top: number
++, floor: number, u: number, cols: readonly string[]) => void;
++const sky = (x: C2, w: number, h: number, floor: number, a: string, b: string, c: string) => { x.fillStyle = lin(x, 0, 0, 0, floor, [[0, a], [0.55, b], [1, c]]); x.fillRect(0, 0, w, h); };
++const ground = (x: C2, w: number, h: number
+
+-) {
+-  x.fillStyle = lin(x, 0, top, 0, floor, [[0, c], [1, light(c, 0.55)]]);
+-  x.fillRect(0, top, w, floor - top + h * 0.02);
+-  x.fillStyle = "rgba(255,255,255,0.55)";
+-  for (let i = 0; i < 26; i++) x.fillRect(at(i) * w, top + at(i, 2) ** 1.4 * (floor - top), w * (0.03 + at(i, 3) * 0.07), Math.max(1, h * 0.003));
+-}
+-
+-/** The place for a concept, with room for a group to stand. */
+-export function place(x: C2, w: number, h: number, concept: number, cols: readonly string[]) {
+-  const p = PLACES[concept] ?? PLACES[0]!;
+-  still(x, `place ${concept} ${cols.join()}`, w, h, (y) => paint(y, w, h, p, cols));
+-}
+-function paint(x: C2, w: number, h: number, p: Place, cols: readonly string[]) {
+-  const floor = h * 0.74;
+-  const u = Math.min(w, h * 1.1);
+-  x.fillStyle = lin(x, 0, 0, 0, floor, [[0, p.sky[0]], [0.55, p.sky[1]], [1, p.sky[2]]]);
+-  x.fillRect(0, 0, w, h);
+-  const stars = (n: number, c: string, low = floor * 0.7) => { for (let i = 0; i < n; i++) { x.globalAlpha = 0.35 + at(i, 4) * 0.65; blob(x, at(i, 5) * w, at(i, 6) * low, u * (0.0015 + at(i, 7) * 0.003), c); } x.globalAlpha = 1; };
+-  const { what } = p;
+-  if (what === "hills") {
+-    blob(x, w * 0.82, h * 0.16, u * 0.08, "#fff3b0");
+-    cloud(x, w * 0.2, h * 0.16, u * 0.08);
+-    cloud(x, w * 0.62, h * 0.27, u * 0.06);
+-    ridge(x, w, floor * 0.86, floor + 2, h * 0.16, 5, "#bfe6b4", 1);
+-    ridge(x, w, floor * 0.95, floor + 2, h * 0.1, 4, "#9ad58c", 2);
+-    // Festival flags on a string
+-    for (let i = 0; i < 13; i++) {
+-      const [a, b] = [(i / 12) * w, h * 0.05 + Math.sin((i / 12) * Math.PI) * h * 0.06];
+-      x.fillStyle = cols[i % 3]!;
+-      x.beginPath();
+-      x.moveTo(a - u * 0.025, b);
+-      x.lineTo(a + u * 0.025, b);
+-      x.lineTo(a, b + u * 0.055);
+-      x.fill();
+-    }
+-  } else if (what === "town") {
+-    stars(70, "#e6e2f4");
+-    blob(x, w * 0.8, h * 0.17, u * 0.075, "#f1ecdf");
+-    blob(x, w * 0.8 + u * 0.03, h * 0.155, u * 0.066, "#1d182b");
+-    for (const far of [1, 0]) for (let i = 0; i < 9; i++) {
+-      const [bw, bh, bx] = [w * 0.13, h * (far ? 0.32 : 0.18) + at(i, 8 + far) * h * 0.2, (i / 8.4) * w - w * 0.03];
+-      x.fillStyle = far ? "#2c2342" : "#1a1528";
+-      x.fillRect(bx, floor - bh, bw, bh);
+-      if (!far) for (let k = 0; k < 18; k++) if (at(i * 20 + k, 3) > 0.5) { x.fillStyle = at(k, i) > 0.8 ? cols[1]! : "rgba(244,222,170,0.75)"; x.fillRect(bx + bw * (0.14 + (k % 3) * 0.28), floor - bh * (0.9 - Math.floor(k / 3) * 0.14), bw * 0.13, bh * 0.06); }
+-    }
+-  } else if (what === "disco") {
+-    const [cx, cy, r] = [w / 2, floor * 0.72, u * 0.34];
+-    x.save();
+-    x.beginPath();
+-    x.arc(cx, cy, r, 0, 7);
+-    x.clip();
+-    for (let i = 0; i < 9; i++) { x.fillStyle = mix("#ffe08a", "#ff5f7f", i / 8); x.fillRect(cx - r, cy - r + (i / 9) * r * 2, r * 2, (r * 2) / 9 - i * r * 0.012); }
+-    x.restore();
+-    const [bx, by, br] = [w * 0.16, h * 0.17, u * 0.085];
+-    x.strokeStyle = "#f7d6c0";
+-    x.beginPath();
+-    x.moveTo(bx, 0);
+-    x.lineTo(bx, by - br);
+-    x.stroke();
+-    x.fillStyle = rad(x, bx, by, br, [[0, "#ffffff"], [1, "#9a86b8"]], bx - br * 0.3, by - br * 0.3);
+-    x.beginPath();
+-    x.arc(bx, by, br, 0, 7);
+-    x.fill();
+-    x.strokeStyle = "rgba(80,50,110,0.35)";
+-    for (let i = -3; i <= 3; i++) { const q = Math.sqrt(Math.max(0, 1 - (i / 4) ** 2)) * br; x.beginPath(); x.moveTo(bx - q, by + (i / 4) * br); x.lineTo(bx + q, by + (i / 4) * br); x.stroke(); x.beginPath(); x.ellipse(bx, by, Math.abs(i / 4) * br, br, 0, 0, 7); x.stroke(); }
+-    for (let i = 0; i < 26; i++) { x.globalAlpha = 0.5; blob(x, at(i, 2) * w, at(i, 3) * floor, u * 0.008, "#fff1cf"); }
+-    x.globalAlpha = 1;
+-  } else if (what === "neon") {
+-    for (let i = 0; i < 8; i++) {
+-      const [bw, bh, bx] = [w * 0.14, h * 0.28 + at(i, 9) * h * 0.3, (i / 7.4) * w - w * 0.03];
+-      x.fillStyle = "#1b1e42";
+-      x.fillRect(bx, floor - bh, bw, bh);
+-      const c = [cols[1]!, cols[2]!, "#ffd84d", "#6fb7ff"][i % 4]!;
+-      x.save();
+-      x.shadowColor = c;
+-      x.shadowBlur = u * 0.03;
+-      x.strokeStyle = c;
+-      x.lineWidth = Math.max(1.5, u * 0.006);
+-      if (i % 3) x.strokeRect(bx + bw * 0.25, floor - bh * 0.85, bw * 0.3, bh * 0.4);
+-      else { x.beginPath(); x.arc(bx + bw / 2, floor - bh * 0.7, bw * 0.24, 0, 7); x.stroke(); }
+-      x.restore();
+-    }
+-    x.strokeStyle = "rgba(190,220,255,0.28)";
+-    x.lineWidth = 1;
+-    for (let i = 0; i < 70; i++) { const [a, b] = [at(i, 11) * w, at(i, 12) * floor]; x.beginPath(); x.moveTo(a, b); x.lineTo(a - u * 0.008, b + u * 0.04); x.stroke(); }
+-  } else if (what === "wall") {
+-    const [bw, bh] = [u * 0.09, u * 0.034];
+-    for (let j = 0; j * bh < floor; j++) for (let i = -1; i * bw < w; i++) { x.fillStyle = mix("#b5694c", "#d08e6c", at(i * 31 + j, 2)); x.fillRect(i * bw + (j % 2 ? bw / 2 : 0) + 1, j * bh + 1, bw - 2, bh - 2); }
+-    ([[0.2, 0.3, 0], [0.8, 0.24, 2], [0.55, 0.16, 1]] as const).forEach(([a, b, c], n) => {
+-      const q = cols[c]!;
+-      x.globalAlpha = 0.88;
+-      for (let i = 0; i < 9; i++) blob(x, w * a + (at(i, n + 20) - 0.5) * u * 0.24, h * b + (at(i, n + 30) - 0.5) * u * 0.14, u * (0.02 + at(i, n + 40) * 0.055), q);
+-      x.fillStyle = q;
+-      for (let i = 0; i < 4; i++) x.fillRect(w * a + (i - 1.5) * u * 0.05, h * b, u * 0.008, u * (0.08 + at(i, n) * 0.1));
+-      x.globalAlpha = 1;
+-    });
+-    star(x, w * 0.8, h * 0.24, u * 0.045, "#ffffff");
+-  } else if (what === "palace") {
+-    const n = Math.max(3, Math.round(w / (u * 0.34)));
+-    for (let i = 0; i < n; i++) {
+-      const [cw, cx] = [w / n, ((i + 0.5) * w) / n];
+-      const [r, top] = [cw * 0.33, h * 0.24];
+-      x.fillStyle = lin(x, 0, top - r, 0, floor, [[0, "#a9d2ee"], [1, "#f6f0e0"]]);
+-      x.beginPath();
+-      x.moveTo(cx - r, floor);
+-      x.lineTo(cx - r, top);
+-      x.arc(cx, top, r, Math.PI, 0);
+-      x.lineTo(cx + r, floor);
+-      x.fill();
+-      x.strokeStyle = cols[2]!;
+-      x.lineWidth = Math.max(2, u * 0.01);
+-      x.stroke();
+-      x.fillStyle = "#8fb88a";
+-      x.fillRect(cx - r, floor - h * 0.08, r * 2, h * 0.08);
+-    }
+-    for (let i = 0; i <= n; i++) {
+-      const cx = (i * w) / n;
+-      x.fillStyle = lin(x, cx - u * 0.03, 0, cx + u * 0.03, 0, [[0, "#e6d8bc"], [0.4, "#fffdf5"], [1, "#cdb991"]]);
+-      x.fillRect(cx - u * 0.028, h * 0.07, u * 0.056, floor - h * 0.07);
+-      x.fillStyle = cols[2]!;
+-      x.fillRect(cx - u * 0.04, h * 0.07, u * 0.08, h * 0.018);
+-      x.fillRect(cx - u * 0.04, floor - h * 0.02, u * 0.08, h * 0.02);
+-    }
+-    x.fillStyle = cols[2]!;
+-    x.fillRect(0, h * 0.035, w, h * 0.012);
+-  } else if (what === "beach" || what === "sea") {
+-    const soft = what === "sea";
+-    blob(x, w * (soft ? 0.24 : 0.78), h * 0.2, u * 0.08, soft ? "#fffdf2" : "#fff0a0");
+-    cloud(x, w * (soft ? 0.7 : 0.25), h * 0.17, u * 0.09, soft ? 0.7 : 0.9);
+-    sea(x, w, h, h * 0.48, floor, soft ? "#9fcfd6" : "#1f9fc4");
+-    const [bx, by] = [w * (soft ? 0.76 : 0.14), h * 0.49];
+-    x.fillStyle = "#ffffff";
+-    x.beginPath();
+-    x.moveTo(bx, by - u * 0.11);
+-    x.lineTo(bx + u * 0.06, by);
+-    x.lineTo(bx, by);
+-    x.fill();
+-    x.fillStyle = cols[2]!;
+-    x.fillRect(bx - u * 0.04, by + u * 0.006, u * 0.1, u * 0.016);
+-    if (!soft) for (const [a, s] of [[0.06, 1], [0.95, 0.85]] as const) {
+-      const r = u * 0.15 * s;
+-      x.fillStyle = "#fff8ea";
+-      x.fillRect(w * a - u * 0.005, h * 0.42, u * 0.01, floor - h * 0.4);
+-      for (let i = 0; i < 6; i++) { x.fillStyle = i % 2 ? "#ffffff" : cols[0]!; x.beginPath(); x.moveTo(w * a, h * 0.42 - r * 0.55); x.ellipse(w * a, h * 0.43, r, r * 0.6, 0, Math.PI + (i / 6) * Math.PI, Math.PI + ((i + 1) / 6) * Math.PI); x.fill(); }
+-    }
+-  } else if (what === "clouds") {
+-    f
++) => { x.fillStyle = lin(x, 0, floor, 0, h, [[0, dark(c, 0.12)], [0.25, c], [1, light(c, 0.25)]]); x.fillRect(0, floor, w, h - floor); };
++const specks = (x: C2, w: number, h: number, floor: number, u: number, c: string) => { for (let i = 0; i < 40; i++) { x.globalAlpha = 0.28; blob(x, at(i, 21) * w, floor + at(i, 22) * (h - floor), u * (0.003 + at(i, 23) * 0.006), i % 2 ? "#ffffff" : c); } x.globalAlpha = 1; };
++
++const PAINT: Record<(typeof PLACES)[number], Paint> = {
++  clouds(x, w, h, floor, u, cols) {
++    const a = bright(cols);
++    sky(x, w, h, floor, mix(a, "#b3b6ec", 0.45), light(a, 0.45), "#fff6f0");
++    f
+
+-#ffe9a8");
+-    x.strokeStyle = "rgba(255,255,255,0.8)";
+-    x
++#ffeeb8");
++    x
+
+-;
+-  } else if (what === "burst") {
+-    for (let i = 0; i < 28; i += 2) {
+-      x
++;
++    const g = mix(light(a, 0.4), "#e9dcf6", 0.5);
++    ground(x, w, h, floor, g);
++    specks(x, w, h, floor, u, dark(g, 0.2));
++  },
++  fire(x, w, h, floor, u, cols) {
++    const red = bright(cols);
++    sky(x, w, h, floor, "#0d090d", dark(red, 0.72), dark(red, 0.3));
++    // Tall screens of torn light behind the stage
++    for (let i = 0; i < 9; i++) {
++      const [bx, bw, top] = [((i + 0.5) / 9) * w, w * 0.075, h * (0.07 + Math.abs(i - 4) * 0.022)];
++      x.fillStyle = lin(x, 0, top, 0, floor, [[0, alpha(red, 0.05)], [0.55, alpha(red, 0.35)], [1, alpha(light(red, 0.15), 0.85)]]);
++      x.fillRect(bx - bw / 2, top, bw, floor - top);
++    }
++    puff(x, w / 2, floor * 0.62, u * 0.5, u * 0.42, light(red, 0.08), 0.5);
++    // Three scratches, as if a monster had been here
++    for (const q of [-1, 0, 1]) {
++      const cx = w / 2 + q * u * 0.13;
++      x
+
+-(24,14,20,0.82)
++(12,8,12,0.78)
+
+-(w / 2, floor * 0.6);
+-      x.lineTo(w / 2 + Math.cos((i / 28) * Math.PI * 2) * (w + h), floor * 0.6 + Math.sin((i / 28) * Math.PI * 2) * (w + h));
+-      x.lineTo(w / 2 + Math.cos(((i + 1) / 28) * Math.PI * 2) * (w + h), floor * 0.6 + Math.sin(((i + 1) / 28) * Math.PI * 2) * (w + h)
++(cx + u * 0.09, h * (0.05 + Math.abs(q) * 0.04));
++      x.quadraticCurveTo(cx + u * 0.035, floor * 0.42, cx - u * 0.09, floor * (0.84 - Math.abs(q) * 0.06));
++      x.quadraticCurveTo(cx - u * 0.012, floor * 0.44, cx + u * 0.09, h * (0.05 + Math.abs(q) * 0.04)
+
+-}
+-    puff(x, w / 2, floor * 0.6, u * 0.42, u * 0.42, cols[2]!, 0.9);
+-    for (let j = 0; j < 9; j++) for (let i = 0; i < 9 - j; i++) for (const q of [0, 1]) blob(x, q ? w - i * u * 0.035 - u * 0.02 : i * u * 0.035 + u * 0.02, j * u * 0.035 + u * 0.02, u * 0.013 * (1 - (i + j) / 11), "#ffffff");
+-  } else if (what === "wood") {
+-    stars(50, "#d9f2c8");
+-    blob(x, w / 2, h * 0.27, u * 0.24, "#f3efc4");
+-    for (const [a, b, r] of [[-0.08, -0.05, 0.05], [0.09, 0.03, 0.035], [0, 0.1, 0.028]] as const) blob(x, w / 2 + a * u, h * 0.27 + b * u, r * u, "#dcd8a4");
+-    for (let i = 0; i < 10; i++) pine(x, (i / 9) * w, floor + h * 0.01, h * (0.3 + at(i, 3) * 0.24) * (Math.abs(i - 4.5) < 2 ? 0.6 : 1), "#1d2b33");
+-    // Friendly eyes that look out of the trees
+-    for (const [a, b, c] of [[0.09, 0.6, 1], [0.9, 0.56, 2], [0.24, 0.67, 2], [0.76, 0.66, 1]] as const) for (const q of [-1, 1]) {
+-      blob(x, w * a + q * u * 0.017, h * b, u * 0.013, light(cols[c]!, 0.35));
+-      blob(x, w * a + q * u * 0.017, h * b + u * 0.002, u * 0.006, "#16121f");
+-    }
+-  } else if (what === "window") {
+-    const [a, b, ww, hh] = [w * 0.5 - u * 0.36, h * 0.08, u * 0.72, h * 0.5];
+-    city(x, a, b, ww, hh, false, 4);
+-    x.fillStyle = "rgba(255,252,244,0.62)";
+-    x.fillRect(a, b, ww, hh);
+-    for (const q of [-1, 1]) for (let i = 0; i < 6; i++) {
+-      const c = w / 2 + q * (u * 0.4 - i * u * 0.022);
+-      x.fillStyle = i % 2 ? "rgba(255,255,255,0.85)" : alpha(mix(cols[1]!, "#ffffff", 0.6), 0.85)
++}
++    for (const q of [0.05, 0.95]) for (const s of [1, -1]) {
++      x.fillStyle = lin(x, w * q, 0, w * q + s * u * 0.3, floor, [[0, "rgba(255,235,225,0.4)"], [1, "rgba(255,235,225,0)"]])
+
+-(c, h * 0.04);
+-      x.quadraticCurveTo(c + q * u * 0.02, h * 0.4, c + q * u * 0.05, floor);
+-      x.lineTo(c + q * u * 0.09, floor);
+-      x.lineTo(c + q * u * 0.03, h * 0.04);
+-      x.fill();
+-    }
+-  } else if (what === "pitch") {
+-    cloud(x, w * 0.5, h * 0.12, u * 0.07, 0.8);
+-    for (let j = 0; j < 7; j++) {
+-      const y = h * 0.4 + j * h * 0.045;
+-      x.fillStyle = j % 2 ? "#8b95b8" : "#a3adcb";
+-      x.fillRect(0, y, w, h * 0.046);
+-      for (let i = 0; i < 60; i++) blob(x, at(i + j * 60, 2) * w, y + h * 0.02, u * 0.0085, [cols[0]!, "#ffffff", cols[2]!, "#f4c9b0"][Math.floor(at(i + j * 60, 3) * 4)]!);
+-    }
+-    x.fillStyle = cols[0]!;
+-    x.fillRect(0, floor - h * 0.045, w, h * 0.05);
+-    for (let i = 0; i < 12; i++) star(x, ((i + 0.5) / 12) * w, floor - h * 0.02, u * 0.014, "#ffffff");
+-    for (const a of [0.12, 0.88]) {
+-      x.fillStyle = "#5a6480";
+-      x.fillRect(w * a - u * 0.006, h * 0.12, u * 0.012, h * 0.3);
+-      puff(x, w * a, h * 0.1, u * 0.15, u * 0.1, "#fffbe0", 0.85);
+-      f
++(w * q, 0);
++      x.lineTo(w * q + s * u * 0.42, floor);
++      x.lineTo(w * q + s * u * 0.2, floor);
++      x.fill();
++    }
++    ground(x, w, h, floor, "#241a20");
++    for (let i = 0; i < 9; i++) puff(x, (i / 8) * w, floor + h * 0.05 + at(i, 2) * h * 0.1, u * 0.1, h * 0.02, red, 0.45);
++    for (let i = 0; i < 40; i++) { x.globalAlpha = 0.3 + at(i, 8) * 0.6; blob(x, at(i, 5) * w, at(i, 6) * floor, u * (0.0015 + at(i, 7) * 0.003), light(red, 0.5)); }
++    x.globalAlpha = 1;
++  },
++  tunnel(x, w, h, floor, u, cols) {
++    const neon = bright(cols);
++    const other = mix(neon, "#5a7bff", 0.6);
++    sky(x, w, h, floor, "#0b0d1c", "#151a3a", mix("#232a5c", neon, 0.18));
++    const [cx, cy] = [w / 2, floor * 0.6];
++    x.save();
++    x.shadowBlur = u * 0.035;
++    for (let i = 0; i < 6; i++) {
++      const s = 0.2 + i * 0.17;
++      const [rw, rh] = [w * 0.62 * s * 1.25, floor * 0.6 * s * 1.25];
++      const c = i % 2 ? other : neon;
++      x.strokeStyle = alpha(c, 0.35 + i * 0.11);
++      x.shadowColor = c;
++      x.lineWidth = Math.max(1.5, u * (0.004 + i * 0.0018));
++      x.strokeRect(cx - rw, cy - rh, rw * 2, rh * 2);
++    }
++    x.restore();
++    puff(x, cx, cy, u * 0.3, u * 0.26, neon, 0.32);
++    ground(x, w, h, floor, "#1b2046");
++    x.strokeStyle = alpha(neon, 0.5);
++    x.lineWidth = Math.max(1, u * 0.003);
++    for (let i = -9; i <= 9; i++) { x.beginPath(); x.moveTo(cx + i * w * 0.07, floor); x.lineTo(cx + i * w * 0.2, h); x.stroke(); }
++    f
+
+-) blob(x, w * a + ((i % 3) - 1) * u * 0.034, h * 0.085 + Math.floor(i / 3) * u * 0.034, u * 0.014, "#ffffff");
+-    }
+-  } else if (what === "snow") {
+-    ridge(x, w, floor * 0.78, floor + 2, h * 0.24, 6, "#c4d3ec", 3, true)
++) { const y = floor + (h - floor) * (i / 6) ** 1.7; x.beginPath(); x.moveTo(0, y); x.lineTo(w, y); x.stroke(); }
++  },
++  bubbles(x, w, h, floor, u, cols) {
++    const [a, b] = [bright(cols), cols[2]!];
++    sky(x, w, h, floor, "#b9cde6", "#dde7f3", "#f6f2f7");
++    // A silver wall of panels
++    const n = Math.max(4, Math.round(w / (u * 0.2)))
+
+-< 9; i++) pine(x, (i / 8) * w, floor + h * 0.015, h * (0.22 + at(i, 3) * 0.24) * (Math.abs(i - 4) < 2 ? 0.55 : 1), "#5c8478", true);
+-    for (let i = 0; i < 90; i++) { x.globalAlpha = 0.9; blob(x, at(i, 13) * w, at(i, 14) * h, u * (0.002 + at(i, 15) * 0.005), "#ffffff"); }
+-    x.globalAlpha = 1;
+-  } else if (what === "space") {
+-    stars(120, "#ffffff", floor);
+-    const [cx, cy, r] = [w * 0.78, h * 0.24, u * 0.14];
+-    x.strokeStyle = alpha(cols[2]!, 0.75);
+-    x.lineWidth = u * 0.014;
+-    x.beginPath();
+-    x.ellipse(cx, cy, r * 1.7, r * 0.4, -0.35, Math.PI, Math.PI * 2);
+-    x.stroke();
+-    x.fillStyle = rad(x, cx, cy, r, [[0, "#ffd6ea"], [0.6, "#d58ad8"], [1, "#6b4aa8"]], cx - r * 0.35, cy - r * 0.35);
+-    x.beginPath();
+-    x.arc(cx, cy, r, 0, 7);
+-    x.fill();
+-    x.beginPath();
+-    x.ellipse(cx, cy, r * 1.7, r * 0.4, -0.35, 0, Math.PI);
+-    x.stroke();
+-    blob(x, w * 0.16, h * 0.36, u * 0.045, "#a8d9e8");
+-    blob(x, w * 0.16 + u * 0.012, h * 0.36 + u * 0.008, u * 0.036, "#7fb4d2");
+-    ridge(x, w, floor * 0.99, floor + 2, h * 0.06, 7, "#a5a8d8", 5);
+-  } else {
+-    // A castle far away, and mushrooms as tall as trees
+-    const [cx, b] = [w * 0.5, floor * 0.82];
+-    for (const [a, t] of [[-0.1, 0.16], [0, 0.26], [0.1, 0.18]] as const) {
+-      x.fillStyle = "#e7d8c9";
+-      x.fillRect(cx + a * u - u * 0.03, b - t * u, u * 0.06, t * u + 4);
+-      x.fillStyle = cols[0]!;
+-      x
++< n; i++) for (let j = 0; j < 4; j++) {
++      const [pw, ph] = [w / n, floor / 4];
++      x.fillStyle = lin(x, i * pw, j * ph, (i + 1) * pw, (j + 1) * ph, [[0, "rgba(255,255,255,0.75)"], [0.5, "rgba(190,205,228,0.35)"], [1, "rgba(255,255,255,0.5)"]]);
++      x
+
+-.moveTo(cx + a * u, b - (t + 0.1) * u);
+-      x.lineTo(cx + a * u + u * 0.042, b - t * u);
+-      x.lineTo(cx + a * u - u * 0.042, b - t * u)
++.roundRect(i * pw + u * 0.006, j * ph + u * 0.006, pw - u * 0.012, ph - u * 0.012, u * 0.03)
+
+-}
+-    ridge(x, w, floor * 0.88, floor + 2, h * 0.1, 5, "#a9c98a", 6);
+-    for (const [a, t] of [[0.07, 0.42], [0.93, 0.36], [0.22, 0.2], [0.8, 0.18]] as const) {
+-      const [mx, r] = [w * a, h * t * 0.42];
+-      x.fillStyle = "#fbf1de";
+-      x.fillRect(mx - r * 0.18, floor - h * t, r * 0.36, h * t + 3);
+-      x.fillStyle = a < 0.5 ? cols[0]! : dark(cols[2]!, 0.05)
++}
++    for (let i = 0; i < 9; i++) star(x, at(i, 31) * w, at(i, 32) * floor * 0.8, u * (0.025 + at(i, 33) * 0.035), alpha(i % 2 ? light(a, 0.2) : light(b, 0.1), 0.8), at(i, 34) - 0.5);
++    for (let i = 0; i < 14; i++) {
++      const [cx, cy, r] = [at(i, 41) * w, at(i, 42) * floor * 0.92, u * (0.025 + at(i, 43) * 0.055)];
++      const c = i % 3 ? "#cfe0f7" : light(a, 0.55);
++      x.fillStyle = rad(x, cx, cy, r, [[0, "rgba(255,255,255,0.95)"], [0.35, alpha(c, 0.55)], [1, alpha(dark(c, 0.12), 0.6)]], cx - r * 0.35, cy - r * 0.4)
+
+-.ellipse(mx, floor - h * t, r, r * 0.75, 0, Math.PI, 0);
+-      x.fill();
+-      for (const [p, q, z] of [[-0.5, -0.25, 0.12], [0.1, -0.5, 0.14], [0.55, -0.2, 0.1]] as const) blob(x, mx + p * r, floor - h * t + q * r, z * r, "#fff8ea");
+-    }
+-  }
+-  if (what === "window" || what === "palace" || what === "disco") return boards(x, w, h, floor, p.ground, "#fff6e0");
+-  x.fillStyle = lin(x, 0, floor, 0, h, [[0, dark(p.ground, 0.12)], [0.25, p.ground], [1, light(p.ground, 0.25)]]);
+-  x.fillRect(0, floor, w, h - floor);
+-  if (what === "neon" || what === "burst" || what === "town") {
+-    f
++.arc(cx, cy, r, 0, 7);
++      x.fill();
++      puff(x, cx - r * 0.35, cy - r * 0.45, r * 0.3, r * 0.2, "#ffffff", 0.95);
++    }
++    // A shiny checked floor
++    ground(x, w, h, floor, "#e9ecf5");
++    const rows = 5;
++    for (let j = 0; j < rows; j++) {
++      const [y0, y1] = [floor + (h - floor) * (j / rows) ** 1.5, floor + (h - floor) * ((j + 1) / rows) ** 1.5];
++      const [s0, s1] = [0.1 + 0.13 * (j / rows) ** 1.5, 0.1 + 0.13 * ((j + 1) / rows) ** 1.5];
++      x.fillStyle = alpha(light(b, 0.15), 0.6);
++      for (let i = -8; i < 8; i++) if ((i + j) & 1) {
++        x.beginPath();
++        x.moveTo(w / 2 + i * w * s0, y0);
++        x.lineTo(w / 2 + (i + 1) * w * s0, y0);
++        x.lineTo(w / 2 + (i + 1) * w * s1, y1);
++        x.lineTo(w / 2 + i * w * s1, y1);
++        x.fill();
++      }
++    }
++  },
++  fruit(x, w, h, floor, u, cols) {
++    const a = bright(cols);
++    const b = [...cols].sort((p, q) => punch(q) - punch(p))[1]!;
++    const n = 5;
++    for (let i = 0; i < n; i++) {
++      const c = [light(a, 0.35), light(b, 0.45), "#fff3e2", light(a, 0.58), light(b, 0.62)][i % 5]!;
++      x.fillStyle = lin(x, 0, 0, 0, floor, [[0, c], [1, light(c, 0.2)]]);
++      x.fillRect((i * w) / n - 1, 0, w / n + 2, floor + 1);
++    }
++    const leaf = (cx: number, cy: number, r: number, turn: number) => { x.save(); x.translate(cx, cy); x.rotate(turn); x.fillStyle = "#6fae52"; x.beginPath(); x.ellipse(r, 0, r, r * 0.42, 0, 0, 7); x.fill(); x.restore(); };
++    const shine = (cx: number, cy: number, r: number) => puff(x, cx - r * 0.35, cy - r * 0.4, r * 0.34, r * 0.26, "#ffffff", 0.8);
++    const ball = (cx: number, cy: number, r: number, c: string) => { x.fillStyle = rad(x, cx, cy, r, [[0, light(c, 0.25)], [0.7, c], [1, dark(c, 0.18)]], cx - r * 0.3, cy - r * 0.3); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); shine(cx, cy, r); };
++    const cherries = (cx: number, cy: number, r: number) => {
++      x.strokeStyle = "#5c8f45";
++      x.lineWidth = r * 0.14;
++      for (const q of [-1, 1]) { x.beginPath(); x.moveTo(cx, cy - r * 2); x.quadraticCurveTo(cx + q * r * 0.4, cy - r, cx + q * r * 0.8, cy + (q > 0 ? r * 0.3 : 0)); x.stroke(); }
++      leaf(cx, cy - r * 2, r * 0.7, -0.35);
++      ball(cx - r * 0.8, cy + r * 0.35, r * 0.72, "#d92c46");
++      ball(cx + r * 0.8, cy + r * 0.65, r * 0.72, "#d92c46");
++    };
++    const slice = (cx: number, cy: number, r: number, c: string) => {
++      blob(x, cx, cy, r, c);
++      blob(x, cx, cy, r * 0.88, "#fffbe9");
++      for (let i = 0; i < 8; i++) { x.fillStyle = light(c, 0.22); x.beginPath(); x.moveTo(cx + Math.cos((i + 0.5) * (Math.PI / 4)) * r * 0.1, cy + Math.sin((i + 0.5) * (Math.PI / 4)) * r * 0.1); x.arc(cx, cy, r * 0.78, (i + 0.09) * (Math.PI / 4), (i + 0.91) * (Math.PI / 4)); x.fill(); }
++    };
++    const berry = (cx: number, cy: number, r: number) => {
++      x.fillStyle = rad(x, cx, cy, r * 1.2, [[0, "#ff6a78"], [1, "#d8283f"]], cx - r * 0.3, cy - r * 0.3);
++      x.beginPath();
++      x.moveTo(cx, cy + r * 1.15);
++      x.bezierCurveTo(cx - r * 1.3, cy + r * 0.3, cx - r * 1.05, cy - r * 0.95, cx, cy - r * 0.7);
++      x.bezierCurveTo(cx + r * 1.05, cy - r * 0.95, cx + r * 1.3, cy + r * 0.3, cx, cy + r * 1.15);
++      x.fill();
++      f
+
+-) puff(x, (i / 8) * w, floor + h * 0.05 + at(i, 2) * h * 0.1, u * 0.09, h * 0.02, cols[(i % 2) + 1]!, 0.4);
+-  } else if (what === "pitch") {
+-    for (let i = 0; i < 6; i += 2) { x.fillStyle = "rgba(255,255,255,0.1)"; x.beginPath(); x.moveTo(w * (i / 6), floor); x.lineTo(w * ((i + 1) / 6), floor); x.lineTo(w * ((i + 1) / 6) * 1.6 - w * 0.3, h); x.lineTo(w * (i / 6) * 1.6 - w * 0.3, h); x.fill(); }
+-    x.strokeStyle = "rgba(255,255,255,0.85)";
+-    x.lineWidth = u * 0.008;
+-    x.beginPath();
+-    x.ellipse(w / 2, h * 0.9, u * 0.5, h * 0.09, 0, 0, 7);
+-    x.stroke();
+-  } else for (let i = 0; i < 40; i++) { x.globalAlpha = 0.28; blob(x, at(i, 21) * w, floor + at(i, 22) * (h - floor), u * (0.003 + at(i, 23) * 0.006), i % 2 ? "#ffffff" : dark(p.ground, 0.2)); }
+-  x.globalAlpha = 1;
+-}
+-
++) { x.fillStyle = "#ffe6a8"; x.beginPath(); x.ellipse(cx + ((i % 3) - 1) * r * 0.42, cy - r * 0.25 + Math.floor(i / 3) * r * 0.36, r * 0.05, r * 0.08, 0, 0, 7); if (Math.abs((i % 3) - 1) * Math.floor(i / 3) < 2) x.fill(); }
++      for (const t of [-2.7, -2.1, -1.57, -1.0, -0.4]) leaf(cx, cy - r * 0.72, r * 0.34, t);
++    };
++    cherries(w * 0.1, h * 0.22, u * 0.055);
++    slice(w * 0.3, h * 0.14, u * 0.075, "#ffd23e");
++    berry(w * 0.5, h * 0.1, u * 0.06);
++    slice(w * 0.7, h * 0.16, u * 0.075, "#ff9a3d");
++    cherries(w * 0.9, h * 0.24, u * 0.055);
++    slice(w * 0.06, h * 0.52, u * 0.07, "#8cc63f");
++    berry(w * 0.94, h * 0.5, u * 0.06);
++    const g = mix(light(a, 0.3), "#f3c9b4", 0.4);
++    ground(x, w, h, floor, g);
++    specks(x, w, h, floor, u, dark(g, 0.2));
++  },
++};
++
+
+@ src/art/soft.ts
+
+-, flare: number, y
++, y
+
+-) + flare * max(0, 0.95 - y);
++);
+
+-4.5)) return
++4.5) || cut > 25.5) return
+
+-- v));
+-      i
++- v));
++      if (cut > 22.5 && cut < 23.5) return open * (0.35 + 1.05 * smooth(0.42, 1, v));
++      i
+
+-));
+-    }
++));
++    };
++    // How far below a round neckline this spot is, along the cloth
++    const brim = (x: number, y: number, z: number, mx: number, my: number, mz: number) => {
++      const [gx, gz] = [-2.6 * x, 0.426], e = y - Q[1]! + 0.426 * z - 1.3 * x * x + 0.0095, dot = gx * mx + my + gz * mz;
++      return -e / max(0.25, hypot(gx - mx * dot, 1 - my * dot, gz - mz * dot));
++    }
+
+-, Y[3]!, Ry)) return false;
+-        i
++, Ry)) return false;
++        const n = K < 2 ? Y[3]! : 0;
++        if (n > 0.5 && ((n < 2.5 && ax > 0.166) || brim(Rx, Ry, Rz, 0, 1, 0) < (n > 2.5 ? 0.034 : X[3]! > 0 ? 0.009 : n < 0.8 ? -0.012 : 0))) return false;
++        i
+
+-, 0, Ry)
++, Ry)
+
+-, Y[3]!, Ry
++, Ry
+
+-v)) mix(b, C2, 1); }
+-          else if (cut
++v)) mix(b, C2, 1); }
++          else if (cut === 26) { if (arm ? ax > X[0]! - 0.036 && ax < X[0]! - 0.024 : Ry < X[1]! + 0.007 || (fr && (side < 0.006 || (v > 0.27 && abs(side - Q[2]! * 0.4 * smooth(0.27, 0.72, v)) < 0.007)))) mix(b, C3, 1); }
++          else if (cut === 27) { if ((Z[3]! > 3.5 ? -Rx : Rx) > 0) mix(b, C2, 1); if (abs(ax - 0.142) < 0.007 && Ry < Q[0]! - 0.03) mix(b, C3, 1); }
++          else if (cut === 28) { if (Ry < Q[0]! - 0.33 + 0.1 * sin(ax * 22) && ax > 0.085) mix(b, C2, 1); }
++          else if (cut === 23) { if (arm ? ax > X[0]! - 0.036 : Ry < X[1]! + 0.036 || (fr && side < 0.021)) mix(b, C2, 1); }
++          else if (cut === 24) { const t = abs(Rz + 0.012); if (arm ? t < 0.014 && Ry > Q[3]! : v > 0.6 + 0.1 * (ax / Q[2]!) && v < 0.93) mix(b, C3, 1); if (arm ? abs(t - 0.018) < 0.005 && Ry > Q[3]! : abs(v - 0.57 - 0.1 * (ax / Q[2]!)) < 0.03) mix(b, C2, 1); }
++          else if (cut === 25) { if (arm) mix(b, C2, 1); const r = arm ? ax - X[0]! + 0.036 : X[1]! + 0.036 - Ry; if (r > 0) mix(b, (r > 0.01 && r < 0.016) || (r > 0.022 && r < 0.028) ? C3 : C1, 1); if (fr && Rx > 0 && star((Rx - Q[2]! * 0.6) * 19, (Ry - Q[0]! - (Q[1]! - Q[0]!) * 0.58) * 19) < 0.04) mix(b, C3, 1); }
++          else if (cut === 20) { if (arm && ax > X[0]! * 0.56) mix(b, fract(ax * 30) > 0.62 ? C3 : C2, 1); const y = Ry - Q[0]! - (Q[1]! - Q[0]!) * 0.6; if (fr && Z[3]! > 0.5 && ax < 0.058 && (abs(y) < 0.01 || abs(y + 0.03) < 0.005)) mix(b, C3, 1); if (fr && Z[3]! < 0.5 && star(Rx * 9.9, (y + 0.04 * (Q[1]! - Q[0]!)) * 9.9) < 0.03) mix(b, C3, 1); }
++          else if (cut === 21) { if (arm ? ax > X[0]! - 0.026 : v > 0.6 + 0.022 * abs(sin(Rx * 75))) mix(b, C2, 1); if (fr) for (let i = 0; i < 3; i++) { const y = Ry - Q[0]! - (Q[1]! - Q[0]!) * (0.5 - 0.17 * i); if (ax < 0.031 && abs(y) < 0.004 + ax * 0.4) mix(b, C3, 1); } }
++          else if (cut === 22) { const e = (ax / Q[2]! - 0.6 + 0.2 * sin(v * 3)) * Q[2]!; if (arm || e > 0) mix(b, C2, 1); if (arm ? ax > X[0]! - 0.01 : abs(e) < 0.006) mix(b, C3, 1); }
++          else if (cut
+
+-;
+-        const e = 0.86
++;
++        if (K < 2 && Y[3]! > 0.8 && Y[3]! < 2.5 && brim(Rx, Ry, Rz, Mx, My, Mz) - (X[3]! > 0 ? 0.009 : 0) < 0.0125) { b[0] = 0; b[1] = 0; b[2] = 0; mix(b, Y[3]! > 1.5 ? C2 : C1, 0.94); }
++        const e = Y[3]! > 0.5 && Y[3]! < 2.5 ? 1 : 0.86
