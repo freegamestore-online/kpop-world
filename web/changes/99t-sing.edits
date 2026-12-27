@@ -1,0 +1,19 @@
+# Small exact replacements, put in last: the - text stands in that file exactly once and becomes the + text.
+
+@ scripts/voices.mjs
+
+-?? 12);
+-/
++?? 150);
++/
+
+@ src/ui/Concept.tsx
+
+-man);
+-  const f
++man);
++  // Simple clothes, and colours they don't wear yet, are shown as the stylist would make them
++  const f
+
+-same) ||
++same && !e.bare && cols === (e.cols ?? 0)) ||
