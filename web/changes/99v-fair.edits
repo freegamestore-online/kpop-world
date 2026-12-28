@@ -1,0 +1,6 @@
+# Small exact replacements, put in last: the - text stands in that file exactly once and becomes the + text.
+
+@ src/art/look.ts
+
+-"#fbe0cf", "#f8d8c3", "#f4cdb4", "#f4cdb4"]
++"#fce4d6", "#fadccb", "#f8d5c2", "#f8d5c2"]

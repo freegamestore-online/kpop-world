@@ -1,0 +1,835 @@
+# Small exact replacements, put in last: the - text stands in that file exactly once and becomes the + text.
+
+@ src/App.test.tsx
+
+-^Meeting 1
++^Girl 1
+
+@ src/art/pose.ts
+
+-e Feel, key,
++e Count, count, type Feel,
+
+-{ MOVES };
+-export type { Feel };
+-
+-const wave = (b: number) => (1 - Math.cos(b * Math.PI * 2)) / 2;
+-c
++{ count, MOVES };
++export type { Count, Feel };
++
++c
+
+-;
+-/** Knees, chest and shoulders keep the beat under every move. */
+-function groove(q: Pose, b: number, big = 1): Pose {
+-  const g = Math.cos((b - 0.08) * Math.PI);
+-  q.y += (9 - wave(b) * 10) * big;
+-  q.twist += g * 4 * big;
+-  q.hip += g * 1.6 * big;
+-  q.lean -= g * 1.2 * big;
+-  q.tip += (1 - wave(b - 0.12)) * 3 * big;
+-  return q;
+-}
+-export type Count = { q: Pose; feel: Feel };
+-/
++;
++/
+
+-> { const b = Math.max(0, beat); return groove(through(at, b), b, at(Math.floor(b)).feel === "elegant" ? 0.6 : 1); };
+-export const count = (m: Move, i: number, flip = false): Count => ({ q: key(m, i, flip), feel: m.feel })
++> through(at, Math.max(0, beat))
+
+@ src/art/troupe.ts
+
+-n { feel: v.feel, q: { ...v.q, yaw: turn * w + v.q.yaw, look: v.q.look * 0.3 + turn * 0.15 * w } };
++n { ...v, yaw: turn * w, eyes: 0.3, look: turn * 0.15 * w };
+
+-n { feel: v.feel, q: { ...v.q, yaw: v.q.yaw + turn * 0.22, look: v.q.look * 0.7 + turn * 0.12 } };
++n { ...v, yaw: turn * 0.22, eyes: 0.7, look: turn * 0.12 };
+
+@ src/audio/tape.ts
+
+-s, where a handful pass 60 and about half are under 35
+-  r
++s: about five of the 24 can't hold a tune yet. Everyone else sings steadily and on the note
++  r
+
+-(62 - skill) / 46)) ** 1.15,
++(25 - skill) / 8)) ** 0.8,
+
+-;
+-  const off = l.n.map(() => (roll() < 0.5 ? -1 : 1) * (22 + roll() * 86) * o.rough - 10 *
++;
++  // The whole line sits beside the tune and sinks a little more towards its end. No jumping about from note to note, which sounds like shaking
++  const [from, to] = [-(16 + roll() * 16), -(34 + roll() * 22)];
++  const off = l.n.map((_, i) => (from + ((to - from) * i) / Math.max(1, l.n.length - 1)) *
+
+-> 0.55 &&
++> 0.4 &&
+
+-* 160;
+-  }
++* 130;
++  }
+
+-;
+-    // How far reading at another speed has moved the words, so that it never adds up
+-    let moved = 0;
+-    i
++;
++    i
+
+-;
+-      const c = off[n]!;
+-      const want = 2 ** ((Math.abs(moved) > 0.045 && Math.sign(c) === Math.sign(moved) && Math.abs(c) < 150 ? -c : c) / 1200);
+-      ratio += (want - ratio) * 0.0016;
++;
++      // A voice slides to where it goes. Singing low also drags a little, and every line starts on its beat again
++      ratio += (2 ** (off[n]! / 1200) - ratio) * 0.0007;
+
+-;
+-      moved += (ratio - 1) / RATE;
+-    }
++;
++    }
+
+@ src/audio/team.ts
+
+-troupe.ts";
+-import {
++troupe.ts";
++import { singer } from "./sing.ts";
++import {
+
+-mix };
+-}
+-
++mix };
++}
++/** After months with the coach everyone is steadier than at the audition. */
++export const trained = (i: Parameters<typeof singer>[0]): Singer => { const o = singer(i); return { ...o, rough: o.rough * 0.45 }; };
++
+
+@ src/game/clothes.ts
+
+-* Loud colours that fight each other.
++* Colours that miss each other a little: the top and the bottom are each fine alone, but they don't belong in one outfit.
+
+-, Cols[]> = {
+-  girl: [["#ff9cc6
++, Cols[]> = {
++  girl: [["#dba3b6", "#ffffff", "#86804f"], ["#bcc58e", "#f1ead9", "#8a6a96"], ["#e2b08f", "#f6efe6", "#7d5f8c"], ["#8fb8ae", "#eef0e6", "#a5655a"], ["#d9bd7a", "#f4ecd6", "#a56a85"], ["#d595ab", "#f3e6ea", "#6d8f6a"], ["#a795c4", "#ece8f2", "#b08358"]],
++  boy: [["#d9a47c", "#f3e9dd", "#6c5f94"], ["#b3bd7c", "#eceedd", "#8f5f4b"], ["#b96f69", "#f0e4de", "#5f8a6a"], ["#cfae6c", "#f1ead6", "#5d8a88"], ["#7eaaa3", "#e6efec", "#a06c4e"], ["#9384b8", "#eae6f0", "#a3714a"]],
++};
++/** The loud ones from before, which gave it away at once. */
++const LOUD: Record<"girl" | "boy", Cols[]> = {
++  girl: [["#ff9cc6
+
+-,
+-};
+-/** A
++,
++};
++/** Someone still in the loud colours gets the quieter ones. */
++export function calm(f: Pick<Fit, "c1" | "c2" | "c3" | "shoeC">) {
++  for (const k of ["girl", "boy"] as const) {
++    const n = LOUD[k].findIndex((c) => c[0] === f.c1 && c[2] === f.c3);
++    if (n >= 0) [f.c1, f.c2, f.c3] = CLASH[k][n]!;
++  }
++  const n = f.shoeC ? BRIGHT.indexOf(f.shoeC) : -1;
++  if (n >= 0) f.shoeC = SHOE.loud[n]!;
++}
++const BRIGHT = ["#e8453c", "#2f9f50", "#f0b429", "#3f7fd8", "#e06aa8"];
++/** A
+
+-[2, 2, 1, 3]
++[0, 2, 0, 1, 3, 0]
+
+-"#e8453c", "#2f9f50", "#f0b429", "#3f7fd8", "#e06aa8"],
++"#b9716a", "#7f9f80", "#cdb27a", "#7f97b8", "#c08fa6"],
+
+-SHOE.loud) }
++SHOE.plain) }
+
+-n 0;
+-  const
++n 0;
++  if ([...CLASH.girl, ...CLASH.boy].some((c) => c[0] === f.c1 && c[2] === f.c3) && !denim) return 0;
++  const
+
+@ src/game/core.ts
+
+-[]; /** What the p
++[]; /** A team of the survival show, seen as a group while they practise. */ team?: number; /** What the p
+
+-};
+-};
+-export
++};
++};
++/** Something that happens between two people while a team practises. The number says what (see SCENES). */
++export type Scene = { k: number; a: number; b: number; /** You have said something about it. */ said?: boolean };
++export
+
+-string; score
++string; /** What you can see in their practice room this month, and the mistakes they still make. */ now?: Scene[]; prac?: Practice; score
+
+-y = 7;
+-  s
++y = 8;
++  s
+
+@ src/game/engine.ts
+
+-clips.ts";
+-export {
++clips.ts";
++export { abc, goings, openRooms, remark, roomNo, roomOf, SCENES, nerve, tint } from "./training.ts";
++export {
+
+@ src/game/people.ts
+
+-r, type Hall,
++r,
+
+-r move on to the next part once everyone has had a turn.
++r go to the board once everyone has been in.
+
+-= Math.min(3, h.step + 1) as Hall["step"];
++= 3;
+
+-= (h.step - 1) as Hall["step"];
++= 0;
+
+@ src/game/practice.ts
+
+-});
+-  }
+-  return
++});
++  }
++  // A show team has only a few things to fix: one each, three in the dance and two in the singing
++  if (g.team !== undefined) return [...out.filter((f) => f.kind < 5 && out.find((v) => v.id === f.id && v.kind < 5) === f).slice(0, 3), ...out.filter((f) => f.kind > 4).slice(0, 2)];
++  return
+
+-}
+-    i.en = clamp(i.en - (k
++}
++    // In the show the coach has them all month, so a run for you costs little
++    i.en = clamp(i.en - (g.team !== undefined ? 2 : k
+
+-: 3;
+-  i.
++: 3;
++  // In the survival show the whole team learns the song faster for it
++  const t = g.team === undefined ? undefined : s.show?.teams[g.team];
++  if (t) { t.learn[k] = clamp(t.learn[k] + 6); t.mood = clamp(t.mood + 2); }
++  i.
+
+@ src/game/renew.ts
+
+-import { AGES
++import { openRooms } from "./training.ts";
++import { AGES
+
+-import { nth
++import { calm, nth
+
+-{};
+-  //
++{};
++  // Everyone now talks, sings and dances in one visit. An audition from before goes on with whoever was in the room
++  for (const h of [s.hall, s.hall?.other?.hall, s.before?.hall]) if (h && (h.step === 1 || h.step === 2)) h.step = 0;
++  //
+
+-;
+-  }
+-  const
++;
++  }
++  // Colours that don't go together no longer shout it across the room
++  if ((s.tidy ?? 0) < 8) {
++    for (const i of [...s.audition, ...(s.hall?.other?.line ?? []), ...(s.before?.line ?? []), ...s.trainees, ...s.signed]) calm(i.fit);
++    s.tidy = 8;
++  }
++  const
+
+-;
+-  }
+-  return
++;
++  }
++  // Shows under way get something going on in their practice rooms
++  if (s.show?.phase === "practice" && s.show.teams.some((t) => !t.now)) openRooms(s);
++  return
+
+@ src/game/show.ts
+
+-ts";
+-
+-export
++ts";
++import { happen, openRooms } from "./training.ts";
++
++export
+
+-= 1;
+-  return
++= 1;
++  openRooms(s);
++  return
+
+-;
+-    t.log = c === 5 ? `${a!.n} slept through three alarms. Everyone feels better.` : good ? pick(s, [`${a!.n} helped ${b!.n} with the hard part.`, `${a!.n} and ${b!.n} stayed late to practise together.`, `${b!.n} made ${a!.n} laugh at the right moment.`]) : v < 42 ? pick(s, [`${a!.n} and ${b!.n} argued about the count.`, `${b!.n} felt ignored by ${a!.n}.`]) : pick(s, [`${a!.n} asked the coach for one more run.`, `${b!.n} wrote notes on both hands.`])
++;
++    // What the coach writes down is what you see when you walk into their room
++    happen(s, t, { k: c === 5 ? 7 : c === 4 ? 8 : good ? pick(s, [0, 1, 2]) : v < 42 ? pick(s, [3, 4]) : pick(s, [5, 6]), a: a!.id, b: b!.id })
+
+@ src/game/speech.ts
+
+--6, -3, 0, 3.5, 6]
++-2.5, -1, 0, 1.5, 3]
+
+--5, -2, 1, 4]
++-1, 0.5, 1.5, 3]
+
+@ src/ui/Audition.tsx
+
+-;
+-
+-const PARTS = ["Meeting", "Singing", "Dance", "Choose"];
+-/
++;
++
++/** One visit: they talk with you, sing, dance and leave. */
++const PARTS = ["Talk", "Song", "Dance"];
++/** How long the last note rings before the dance comes, so you can still give stars. */
++const BREATH = 4200;
++/
+
+-= 32 ? "A few notes slipped." : "Missed a lot of notes.
++= 25 ? "Steady, but a bit plain still." : "Some notes slipped.
+
+-/ Each part of the audition starts with its own turn, but you can ask for the others at any time
+-  c
++/ They talk first, then sing and dance straight after, all in one visit
++  c
+
+-: h.step;
++: 0;
+
+-again ? [
++again || had.length ? [
+
+-!step && !had
++!had
+
+-}
+-  };
+-  const
++}
++  };
++  // The dance follows the song by itself. A star you give, or a second listen, makes it wait
++  const marks = h.rate[i.id] ?? [];
++  const flows = !again && step === 1 && run.heard && !menu && !more && !had.includes(DANCE);
++  useEffect(() => {
++    if (!flows) return;
++    const k = window.setTimeout(() => show(2), BREATH);
++    return () => window.clearTimeout(k);
++  }, [flows, marks.join(), i.id]);
++  const
+
+-(all: boolean) => next((d) => { if (all) d.hall!.at = d.audition.length - 1; callNext(d); })
++() => next(callNext)
+
+-;
+-  const then = ["On to the singing", "On to the dancing", "See the board"][h.step] ?? "";
+-  const marks = h.rate[i.id] ?? [];
+-  c
++;
++  c
+
+-e: one about them, and the song or dance they prepared until you have seen both
+-  c
++e
++  c
+
+-;
+-  const turn = again ? 0 : !had.includes(SING) ? 1 : !had.includes(DANCE) ? 2 : 0;
+-  if (turn) some[1] = { say: turn === 1 ? SING : DANCE, on: () => show(turn) };
+-  const away = !again && step !== base;
+-  c
++;
++  c
+
+-{PARTS[h.step]}
++{h.boys ? "Boy" : "Girl"}
+
+-{h.step && step ?
++{step < 2 ?
+
+-(0)}>Talk to {i.n}<
++(2)}>Go to the dance<
+
+-{h.step < 2 ? <Btn onClick={() => move(true)}>Skip ahead to the {h.step ? "dancing" : "singing"}</Btn> : null}
++{last ? null : <Btn onClick={move}>Next, please</Btn>}
+
+->
+-          {again ? <Tabs list={["Talk", "Their song", "Their dance"]}
++>
++          <Tabs list={PARTS}
+
+-/> : null}
+-          {
++/>
++          {
+
+-step)}</p>
++step)}{flows ? " The dance comes next." : ""}</p>
+
+-: away ?
++: step < 2 ?
+
+-" onClick={() => show(base)}>{base ? `Back to the ${base === 1 ? "singing" : "dancing"}` : "Keep talking"
++" label={step ? "Now the dance" : `${SING} The dance comes right after.`} onClick={() => show(step + 1)}>{step ? "Now the dance" : "Song and dance"
+
+-last ? then : "Thank
++last ? "See the board" : "Thank
+
+-{() => move(false)}>{last ? then :
++{move}>{last ? "See the board" :
+
+@ src/ui/Cast.tsx
+
+-;
+-import { singer } from "../audio/sing.ts";
+-i
++;
++i
+
+-stageLines, tune
++stageLines, trained, tune
+
+-import { autoCoach
++import { abc, autoCoach
+
+-mostly, openShow
++mostly, nerve, openShow
+
+-, rnd, shift
++, rnd, roomNo, shift
+
+-swapKind, type
++swapKind, tint, type
+
+-/
+-const trained = (i: Idol) => { const o = singer(i); return { ...o, rough: o.rough * 0.45 }; };
+-/
++/
++/
+
+-/
+-const TEAMS = [["#f07aa8", "#ffc3da"], ["#6f9be8", "#bfdcff"], ["#e8b04a", "#ffe9ae"], ["#6cc3a0", "#c4f0dd"], ["#a98be8", "#dccffa"], ["#f0906c", "#ffd3c2"], ["#5fb8cf", "#bfeaf5"], ["#c58ad0", "#f2d0f5"]] as const;
+-const tint = (k: number) => TEAMS[k % TEAMS.length]!;
+-const letter = (k: number) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[k % 26]!;
+-/
++/
++/
+
+-slipped = (m: Idol
++slipped = (t: Team, m: Idol
+
+-=> i.s[1] / 100), 99
++=> nerve(t, i)), 99
+
+-Team ${letter(k)}:
++Team ${abc(k)}:
+
+->{letter(k
++>{abc(k
+
+-${letter(k
++${abc(k
+
+-(); }}>{
++(); go({ k: "practice", id: roomNo(0) }); }}>{
+
+-"Each team has a coach already. Change any you like.
++"Visit each team and give them tips. Coaches are chosen already.
+
+-{letter(k
++{abc(k
+
+->
+-                {t.log ? <p className="mt-1 truncate text-xs text-muted">{t.log}</p> : null}
+-              <
++>
++                <Btn className="mt-1 w-full" onClick={() => go({ k: "practice", id: roomNo(k) })}>{t.now?.some((v) => !v.said) ? "See them practise" : "Back to their room"}</Btn>
++              <
+
+-{}); }}>{show
++{}); if (show.day < 3) go({ k: "practice", id: roomNo(0) }); }}>{show
+
+-Team ${letter(turn)}`
++Team ${abc(turn)}`
+
+-> i.s[1] / 100)
++> nerve(t, i))
+
+-Team ${letter(turn)
++Team ${abc(turn)
+
+-slipped(m, show
++slipped(t, m, show
+
+-${letter(turn
++${abc(turn
+
+-${letter(teams
++${abc(teams
+
+-{letter(
++{abc(
+
+@ src/ui/Practice.tsx
+
+-{ idle, singing,
++{ blend, count, idle, MOVES, singing, steps,
+
+-practice.ts";
+-import {
++practice.ts";
++import { acts, alone, LOOSE } from "../art/scenes.ts";
++import {
+
+-synth.ts";
+-import {
++synth.ts";
++import { shares, sing as chorus, stageLines, trained, tune as melody } from "../audio/team.ts";
++import {
+
+-getUp, goThrough
++getUp, goings, goThrough
+
+-rehearsal, sitOut
++rehearsal, remark, roomNo, roomOf, SCENES, sitOut
+
+-1 });
+-  const
++1 });
++  // After a good tip they show you the step the way it should be
++  const shows = useRef({ id: 0, at: -9e9 });
++  const
+
+-85 : 0 })
++85 : g && !sing && goings(s, g)[0]?.k === 7 ? 0.45 : 0 })
+
+-goThrough(d, d.groups.find((q) => q.id === id)!
++goThrough(d, roomOf(d, id)!
+
+-= 0;
+-    const
++= 0;
++    let gone = false;
++    const
+
+-{
+-      const p = play
++{
++      const here = present(now.current.s, now.current.g!);
++      const t = now.current.g!.team === undefined ? undefined : now.current.s.show?.teams[now.current.g!.team];
++      const boy = !!here[0]?.man;
++      const voice = t && !muted ? chorus(t.song, shares(here), here.map((i) => [i.id, trained(i)]), () => gone).then((v) => v.voice) : undefined;
++      const p = t ? play(song, { muted, what: "team", low: boy, sung: { ...melody(t.song, boy), later: voice } }) : play
+
+-(present(now.current.s, now.current.g!)), low: !!present(now.current.s, now.current.g!)[0]?.man }
++(here), low: boy }
+
+-2400);
+-    return () => { window.clearTimeout(start
++2400);
++    return () => { gone = true; window.clearTimeout(start
+
+-], 24) :
++], 21) :
+
+-;
+-  if (!g) return null;
+-  const e = g.era;
+-  c
++;
++  useEffect(() => hush, []);
++  if (!g) return <Screen title="Practice is over" onBack={back}><Btn kind="main" onClick={back}>Back</Btn></Screen>;
++  const e = g.era;
++  const team = g.team;
++  const many = s.show?.teams.length ?? 0;
++  c
+
+-length;
+-  const singerNow
++length;
++  const scenes = sing ? [] : goings(s, g);
++  const singerNow
+
+-;
+-  useEffect(() => hush, []);
+-  const
++;
++  const
+
+-tell(d, d.groups.find((q) => q.id === id)!
++tell(d, roomOf(d, id)!
+
+-sing));
+-    s
++sing));
++    if (r.ok && !sing) shows.current = { id: i.id, at: performance.now() + 700 };
++    s
+
+-]);
+-  };
++]);
++  };
++  const cheer = (n: number) => {
++    const v = scenes[n]!;
++    const who = here.find((q) => q.id === (v.k === 4 || v.k === 6 ? v.b : v.a));
++    act((d) => remark(d, team!, n));
++    if (who && !muted) void speak(wake(), who, [aside(who, benched(g, who), false)], 500);
++  };
+
+-, d.groups.find((q) => q.id === id
++, roomOf(d, id
+
+-form, lines
++form, team === undefined ? lines
+
+-length), false
++length) : stageLines(shares(here)), false
+
+-0, 0];
+-    // Walking
++0, 0];
++    // Between two runs there is always something going on
++    const busy = new Map(run ? [] : up.filter((q) => q.id !== at).flatMap((q) => {
++      for (const [n, v] of scenes.entries()) {
++        const a = acts(v, n, q.id, t + n * 9, e.moves, up.map((o) => o.id), sit);
++        if (a) return [[q.id, a] as const];
++      }
++      return [];
++    }));
++    // Walking
+
+-;
+-      const own = l
++;
++      const does = busy.get(q.id);
++      const own = does ?? (l
+
+-: stand(k++);
++: scenes.length ? LOOSE[k++ % LOOSE.length]! : stand(k++));
+
+-n);
+-        i
++n);
++        const shown = (performance.now() - shows.current.at) / 1000;
++        if (does) {
++          v.face = turnTo(v.face, does.face, dt * 4);
++          pose = does.pose;
++          if (does.low) v.low = true;
++        } else if (!low && !run && at === q.id && shows.current.id === q.id && shown > 0 && shown < 4.8) {
++          const c = shown * 1.9;
++          pose = blend(pose, steps((j) => count(MOVES[e.moves[q.id % Math.max(1, e.moves.length)] ?? 0]!, ((j % 8) + 8) % 8, false), c), Math.min(1, shown * 2.5, (4.8 - shown) * 2.5));
++        } else if (!low && !run && !at && scenes.length) {
++          const own = alone(q.id, t, e.moves);
++          pose = own.pose;
++          v.face = turnTo(v.face, Math.PI * (q.id % 2 ? 0.9 : 1.12), dt * 4);
++        }
++        i
+
+-smile" : "calm
++smile" : does ? does.mood : "calm
+
+-room" : "Dance
++room" : team !== undefined ? `${g.name} practises` : "Dance
+
+-) : g.name
++) : team !== undefined ? e.song.title : g.name
+
+-kiwi}</p>}
+-          <
++kiwi}</p>}
++          {run || team === undefined ? null : (
++            <div className="grid gap-1.5">
++              {scenes.map((v, n) => (
++                <div key={n} className="flex min-h-11 items-center gap-2 rounded-2xl bg-panel py-1 pr-1 pl-3 text-sm leading-tight">
++                  <span className="min-w-0 flex-1" aria-live="polite">{v.said ? SCENES[v.k]!.then : SCENES[v.k]!.see(here.find((q) => q.id === v.a)?.n ?? "", here.find((q) => q.id === v.b)?.n ?? "")}</span>
++                  {v.said ? null : <Btn className="max-w-[52%] shrink-0 px-2! text-xs!" onClick={() => cheer(n)}>{SCENES[v.k]!.tip}</Btn>}
++                </div>
++              ))}
++            </div>
++          )}
++          <
+
+-resting ? back
++resting || team !== undefined ? back
+
+-)}>{resting
++)}>{team !== undefined ? "Back to the teams" : resting
+
+->
+-              {undecided(g) || sing ?
++>
++              {team === undefined ? null : (
++                <div className="grid grid-cols-2 gap-1.5">
++                  <Btn kind="line" onClick={() => { hush(); go({ k: "practice", id: roomNo((team + 1) % many) }, true); }} off={many < 2}>Next team</Btn>
++                  <Btn kind="line" onClick={back}>Coaches and time</Btn>
++                </div>
++              )}
++              {undecided(g) || sing || team !== undefined ?
+
+@ src/ui/SingRoom.tsx
+
+-speech.ts";
+-import {
++speech.ts";
++import { LINES, sing as chorus, spot, tune as melody, words as lineWords } from "../audio/team.ts";
++import {
+
+-rehearsal, sitOut
++rehearsal, roomOf, sitOut
+
+-Part = "verse
++Part = "show" | "verse
+
+-length;
+-  const song
++length;
++  // A show team sings the song it is learning
++  const show = g.team === undefined ? undefined : s.show?.teams[g.team]?.song;
++  const song
+
+-], 24) :
++], 21) :
+
+-;
+-    if (what === "warm" || !
++;
++    if (what === "show" && show !== undefined) {
++      const gone = () => now !== turn.current;
++      const who1 = Array.from({ length: LINES }, () => [i.id]);
++      const plain = melody(show, !!i.man);
++      const track = await Promise.race([chorus(show, who1, [[i.id, singer(who)]], gone), new Promise<typeof plain>((r) => setTimeout(() => r(plain), 15000))]);
++      if (gone()) return;
++      const p = play(e.song, { muted, what: "team", low: !!i.man, sung: track });
++      off.current = stop;
++      beat.current = p.beat;
++      end = p.length;
++      read = (b) => { const n = spot(show, b); return n && { l: lineWords(show, n.k).w, at: n.at }; };
++    } else if (what === "warm" || what === "show" || !
+
+-goThrough(d, d.groups.find((q) => q.id === id)!
++goThrough(d, roomOf(d, id)!
+
+-tell(d, d.groups.find((q) => q.id === id)!
++tell(d, roomOf(d, id)!
+
+-, d.groups.find((q) => q.id === id
++, roomOf(d, id
+
+-Singing ${run =
++Singing ${run === "show" ? e.song.title : run =
+
+-n}</Btn>)}
+-              <
++n}</Btn>)}
++              {show === undefined ? null : <Btn kind={run ? undefined : "main"} className="col-span-2" on={run === "show"} off={tired} onClick={() => void ask("show")}>{e.song.title}</Btn>}
++              <
+
+-resting ? <
++resting && show === undefined ? <
+
+-resting ? ""
++resting && show === undefined ? ""
+
+@ src/ui/Studio.tsx
+
+-: `${["Meeting everyone", "Singing", "Dancing", "Your audition board"][s.hall.step]}${s.hall.step < 3 ? `, $
++: s.hall.step < 3 ? `$
+
+-} to go` : ""}`,
++} still to come in` : "Your audition board",
+
+@ src/ui/kit.tsx
+
+-rename, type
++rename, roomOf, type
+
+-n useGame().s.groups.find((g) => g.id === i
++n roomOf(useGame().s, i
+
+@ src/ui/nav.tsx
+
+-form" ? 1 :
++form" || ("id" in v && v.id < 0) ? 1 :
+
+@ src/ui/pages.tsx
+
+-return <P id=
++return <P key={v.id} id=
+
+@ scripts/voices.mjs
+
+-? 150);
+-/
++? 95);
++/
+
+-= "2";
+-const
++= "3";
++const
+
+-= [
+-    .
++= [
++    ...list("solos").flatMap((s, k) => cast.map((v) => named(`c${k}-${v.v}`, job(s, v, s.bpm)))),
++    .
+
+-,
+-    ...list("solos").flatMap((s, k) => cast.map((v) => named(`c${k}-${v.v}`, job(s, v, s.bpm)))),
+-    .
++,
++    .
+
+@ scripts/voices.py
+
+-AIOQWYaeiouɑɐɒæəɚɛɜɪʊʌɔᵊᵻ')
+-SHORTEST
++AIOQWYaeiouɑɐɒæəɚɛɜɪʊʌɔᵊᵻ')
++HUM = set('mnŋlɹɾwjvzðbdɡʒ')
++SHORTEST
+
+-> .5
+-    starts
++> .5
++    # When talking, a voice creaks and fades at the end of a line. Sung vowels keep sounding, evenly, to the end of their note
++    full = np.median(np.concatenate([amp[pos[v + 1]:pos[v + 2]] for v in vi]))
++    for j in range(n):
++        s = slice(pos[j + 1], pos[j + 2])
++        if kind[j] in VOWEL:
++            voiced[s] = True
++            amp[s] = full + (amp[s] - full) * .3
++        elif kind[j] in HUM:
++            voiced[s] = True
++            amp[s] = np.maximum(amp[s], full * .85)
++    starts
+
+-.15, .5)
++.05, .2)
+
+-= .07 * n
++= .05 * n
+
+-, .07, len
++, .035, len
