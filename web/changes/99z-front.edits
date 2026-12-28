@@ -1,0 +1,37 @@
+# Small exact replacements, put in last: the - text stands in that file exactly once and becomes the + text.
+
+@ src/ui/Practice.tsx
+
+-;
+-  const eye = useRef<Eye>({
++;
++  // With two things going on, you come in where you can see both
++  const both = !!g && !sing && goings(s, g).length > 1 && !goings(s, g).some((v) => v.k === 7);
++  const eye = useRef<Eye>(both ? { x: 0.5, z: 0.3, yaw: -0.3 } : {
+
+-undefined);
+-    if
++undefined);
++    // They dance to the mirrors, and practise on facing the room: back to the front, unless you're off to someone
++    if (r?.kind === 1 && !goal.current) eye.current = { x: 0.5, z: 0.3, yaw: both ? -0.3 : 0 };
++    if
+
+-500);
+-  };
++500);
++  };
++  /** Turn to the two people a line is about. */
++  const lookAt = (n: number) => {
++    const v = scenes[n]!;
++    const [a, b] = [spots.current.get(v.a), spots.current.get(v.b)];
++    const to = a && b ? { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 } : (a ?? b);
++    if (to) goal.current = { yaw: Math.atan2(to.x - eye.current.x, to.z - eye.current.z) };
++  };
+
+-<span className="min-w-0 flex-1" aria-live="polite">
++<button type="button" className="min-h-11 min-w-0 flex-1 text-left" aria-live="polite" onClick={() => lookAt(n)}>
+
+-)}</span>
+-                  {
++)}</button>
++                  {

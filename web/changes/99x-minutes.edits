@@ -1,6 +1,6 @@
-# How long a build may spend on singing: short first, so that the game itself comes out at once.
+# How long a build may spend on singing: long enough to sing every song again.
 
 @ scripts/voices.mjs
 
 -VOICE_MINUTES ?? 95
-+VOICE_MINUTES ?? 3
++VOICE_MINUTES ?? 320
