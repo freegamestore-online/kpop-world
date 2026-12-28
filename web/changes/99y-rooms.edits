@@ -1,0 +1,106 @@
+# Small exact replacements, put in last: the - text stands in that file exactly once and becomes the + text.
+
+@ src/App.tsx
+
+-renew, type
++renew, roomOf, type
+
+-left
+-  const
++left, and a show team has a room only while they practise
++  const
+
+-> s.groups.some((g) => g.id === i
++> !!roomOf(s, i
+
+@ src/art/look.ts
+
+-#fce4d6", "#fadccb", "#f8d5c2", "#f8d5c2
++#fce8db", "#fce4d6", "#fbdfcf", "#fbdfcf
+
+@ src/art/hall.ts
+
+-near?: number
++near?: number; /** To dance they step back from your desk, so that you see their feet: 0 to 1. `left` is where the last person stood. */ back?: number; left?: number
+
+-t u = ease(o.walk / 0.62);
++t [u, far] = [ease(o.walk / 0.62), ease(o.left ?? 0)];
+
+-- u * 0.06), 1 - u * 0.1,
++- 0.13 * far - u * 0.06 * (1 - far)), 1 - 0.17 * far - u * 0.1 * (1 - far),
+
+-);
+-    const [
++);
++    const far = ease(Math.max(0, Math.min(1, o.back ?? 0)));
++    const [
+
+-5), 0.42 + u * 0.58]
++5 - 0.13 * far), 0.42 + u * 0.58 - 0.17 * far]
+
+-");
+-    e
++");
++    else if (far > 0 && far < 1) add(o.now, px, py, z, walk(t, 0), "smile");
++    e
+
+@ src/ui/Audition.tsx
+
+-at: 0 });
++at: 0, back: 0, left: 0 });
+
+-current;
+-    seen
++current;
++    near.current.left = near.current.back;
++    near.current.back = 0;
++    seen
+
+-performance.now());
+-  const run
++performance.now(), step === 2 && near.current.back < 0.9 ? 750 : 0);
++  const run
+
+-;
+-              hall
++;
++              zoom.back = here < WALK ? 0 : Math.max(0, Math.min(1, zoom.back + (step === 2 ? move : -move) * 0.8));
++              hall
+
+-zoom.v, now
++zoom.v, back: zoom.back, left: zoom.left, now
+
+@ src/ui/Cast.tsx
+
+-fits(148));
++fits(232));
+
+-fits(188, 0
++fits(200, 0
+
+-"min-h-0 overflow
++"flex min-h-0 flex-col overflow
+
+-bg-panel p-2">
+-                <
++bg-panel p-2 *:shrink-0">
++                <
+
+-grid ${faces
++grid min-h-0 shrink! ${faces
+
+--col gap-1`
++-col grid-rows-[minmax(0,1fr)] gap-1`
+
+-x min-w-0 flex
++x min-h-0 min-w-0 flex
+
+-6875rem] leading-tight font-bold">{i.n}</span>
+-                      <
++6875rem] leading-tight font-bold shrink-0">{i.n}</span>
++                      <
+
+@ src/ui/Turn.tsx
+
+-walk: 1, pose
++walk: 1, back: step === 2 ? 1 : 0, pose
